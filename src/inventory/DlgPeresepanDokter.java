@@ -17,6 +17,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import fungsi.WarnaTable2;
 import fungsi.batasInput;
 import fungsi.koneksiDB;
+import fungsi.batasresep;
 import fungsi.sekuel;
 import fungsi.validasi;
 import fungsi.akses;
@@ -72,6 +73,8 @@ public final class DlgPeresepanDokter extends javax.swing.JDialog {
     private double y=0,kenaikan=0,ttl=0,ppnobat=0,jumlahracik=0,persenracik=0,kapasitasracik=0,MAKSIMALNOMINALRESEPRAJAL=0;
     private int i=0,z=0,row2=0,r=0;
     private boolean ubah=false,copy=false,sukses=true,pesanaktif=true;
+    private String noRkmMedis="";
+    private final java.util.Set<String> batasSudahDiperingatkan=new java.util.HashSet<String>();
     private WarnaTable2 warna=new WarnaTable2();
     private WarnaTable2 warna2=new WarnaTable2();
     private WarnaTable2 warna3=new WarnaTable2();
@@ -1037,6 +1040,8 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
             Valid.textKosong(NoResep,"No.Resep");
         }else if(ttl<=0){
             JOptionPane.showMessageDialog(null,"Maaf, silahkan masukkan terlebih dahulu obat yang mau diberikan...!!!");
+            TCari.requestFocus();
+        }else if(!validasiBatasResep()){
             TCari.requestFocus();
         }else{
             int reply = JOptionPane.showConfirmDialog(rootPane,"Eeiiiiiits, udah bener belum data yang mau disimpan..??","Konfirmasi",JOptionPane.YES_NO_OPTION);
@@ -2146,6 +2151,8 @@ private void ppBersihkanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-F
     
     public void setNoRm(String norwt,Date tanggal, String jam,String menit,String detik,String KodeDokter,String NamaDokter,String status) {        
         TNoRw.setText(norwt);
+        noRkmMedis=Sequel.cariIsi("select reg_periksa.no_rkm_medis from reg_periksa where reg_periksa.no_rawat=?",norwt);
+        batasSudahDiperingatkan.clear();
         Sequel.cariIsi("select concat(pasien.no_rkm_medis,' ',pasien.nm_pasien,' (',pasien.umur,')') from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis where no_rawat=? ",TPasien,TNoRw.getText());
         
         DTPBeri.setDate(tanggal);
@@ -2164,6 +2171,8 @@ private void ppBersihkanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-F
     
     public void setNoRm(String norwt,String KodeDokter,String NamaDokter,String Pasien,String kodepj,String status) {        
         TNoRw.setText(norwt);
+        noRkmMedis=Sequel.cariIsi("select reg_periksa.no_rkm_medis from reg_periksa where reg_periksa.no_rawat=?",norwt);
+        batasSudahDiperingatkan.clear();
         TPasien.setText(Pasien);
         KdDokter.setText(KodeDokter);
         NmDokter.setText(NamaDokter);
@@ -2177,6 +2186,8 @@ private void ppBersihkanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-F
     
     public void setNoRm(String norwt,Date tanggal,String status) {        
         TNoRw.setText(norwt);
+        noRkmMedis=Sequel.cariIsi("select reg_periksa.no_rkm_medis from reg_periksa where reg_periksa.no_rawat=?",norwt);
+        batasSudahDiperingatkan.clear();
         Sequel.cariIsi("select concat(pasien.no_rkm_medis,' ',pasien.nm_pasien) from reg_periksa inner join pasien "+
                     " on reg_periksa.no_rkm_medis=pasien.no_rkm_medis where no_rawat=? ",TPasien,TNoRw.getText());
         
@@ -4283,6 +4294,174 @@ private void ppBersihkanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-F
                 } 
             }  
         }               
+        cekBatasResep();
+    }
+
+    /**
+     * Peringatan batas peresepan saat dokter mengisi jumlah obat.
+     * Memakai tabel set_batas_resep (lihat upgrade_peringatan_batas_resep.sql).
+     */
+    private void cekBatasResep() {
+        int baris=tbResep.getSelectedRow();
+        if(baris<0||baris>=tbResep.getRowCount()||noRkmMedis.trim().equals("")){
+            return;
+        }
+        try {
+            String kode=tbResep.getValueAt(baris,3).toString().trim();
+            if(kode.equals("")||batasSudahDiperingatkan.contains(kode)){
+                return;
+            }
+            double jml=jmlTersimpan(tabModeResep,baris);
+            if(jml<=0){
+                return;
+            }
+            batasresep.Hasil hasil=batasresep.cek(noRkmMedis,kode,jml,NoResep.getText().trim());
+            if(!hasil.adaPeringatan){
+                return;
+            }
+            String nama=tbResep.getValueAt(baris,4).toString();
+            String satuan=tbResep.getValueAt(baris,5).toString();
+            batasSudahDiperingatkan.add(kode);
+            JOptionPane.showMessageDialog(rootPane,batasresep.pesan(hasil,nama,satuan),
+                    judulBatasResep(hasil),JOptionPane.WARNING_MESSAGE);
+            batasresep.catat(NoResep.getText().trim(),TNoRw.getText(),noRkmMedis,hasil,nama,
+                    "DILANJUTKAN",akses.getkode(),"peringatan saat pengisian jumlah");
+            if(hasil.adaBlokir()){
+                tbResep.setValueAt("",baris,1);
+            }
+        } catch (Exception e) {
+        }
+    }
+
+    /** Judul jendela peringatan sesuai tingkat pelanggarannya. */
+    private String judulBatasResep(batasresep.Hasil hasil) {
+        if(hasil.adaBlokir()){
+            return "Resep Diblokir - Batas Obat Terlampaui";
+        }else if(hasil.melebihi){
+            return "Peringatan - Melebihi Batas Obat";
+        }
+        return "Perhatian - Mendekati Batas Obat";
+    }
+
+    /** Jumlah pada satu baris tabel resep, dikonversi ke satuan resep_dokter.jml seperti saat simpan. */
+    private double jmlTersimpan(DefaultTableModel model,int baris) {
+        double jml=0;
+        try {
+            jml=Valid.SetAngka(model.getValueAt(baris,1).toString());
+        } catch (Exception e) {
+            return 0;
+        }
+        if(jml<=0){
+            return 0;
+        }
+        try {
+            if(model.getValueAt(baris,0).toString().equals("true")){
+                PreparedStatement psk=koneksi.prepareStatement("select ifnull(databarang.kapasitas,1) from databarang where databarang.kode_brng=?");
+                ResultSet rsk=null;
+                try {
+                    psk.setString(1,model.getValueAt(baris,3).toString());
+                    rsk=psk.executeQuery();
+                    if(rsk.next()&&rsk.getDouble(1)>0){
+                        jml=jml/rsk.getDouble(1);
+                    }
+                } finally {
+                    if(rsk!=null){
+                        rsk.close();
+                    }
+                    psk.close();
+                }
+            }
+        } catch (Exception e) {
+        }
+        return jml;
+    }
+
+    /**
+     * Pemeriksaan terakhir sebelum resep disimpan.
+     * @return false bila ada obat yang wajib diblokir (tindakan BLOKIR pada pengaturan).
+     */
+    private boolean validasiBatasResep() {
+        if(noRkmMedis.trim().equals("")){
+            return true;
+        }
+        java.util.LinkedHashMap<String,Double> total=new java.util.LinkedHashMap<String,Double>();
+        java.util.LinkedHashMap<String,String> namaObat=new java.util.LinkedHashMap<String,String>();
+        java.util.LinkedHashMap<String,String> satuanObat=new java.util.LinkedHashMap<String,String>();
+        try {
+            for(int baris=0;baris<tbResep.getRowCount();baris++){
+                String kode=tbResep.getValueAt(baris,3).toString().trim();
+                if(kode.equals("")||!batasresep.adaAturan(kode)){
+                    continue;
+                }
+                double jml=jmlTersimpan(tabModeResep,baris);
+                if(jml<=0){
+                    continue;
+                }
+                Double lama=total.get(kode);
+                total.put(kode,jml+(lama==null?0:lama));
+                namaObat.put(kode,tbResep.getValueAt(baris,4).toString());
+                satuanObat.put(kode,tbResep.getValueAt(baris,5).toString());
+            }
+            for(int baris=0;baris<tbDetailResepObatRacikan.getRowCount();baris++){
+                String kode=tbDetailResepObatRacikan.getValueAt(baris,1).toString().trim();
+                if(kode.equals("")||!batasresep.adaAturan(kode)){
+                    continue;
+                }
+                double jml=jmlRacikanTersimpan(baris);
+                if(jml<=0){
+                    continue;
+                }
+                Double lama=total.get(kode);
+                total.put(kode,jml+(lama==null?0:lama));
+                namaObat.put(kode,tbDetailResepObatRacikan.getValueAt(baris,2).toString());
+                satuanObat.put(kode,tbDetailResepObatRacikan.getValueAt(baris,3).toString());
+            }
+        } catch (Exception e) {
+            return true;
+        }
+        if(total.isEmpty()){
+            return true;
+        }
+        StringBuilder rincian=new StringBuilder();
+        java.util.ArrayList<String> kodePeriksa=new java.util.ArrayList<String>();
+        java.util.ArrayList<batasresep.Hasil> hasilPeriksa=new java.util.ArrayList<batasresep.Hasil>();
+        boolean adaBlokir=false;
+        for(String kode:total.keySet()){
+            batasresep.Hasil hasil=batasresep.cek(noRkmMedis,kode,total.get(kode),NoResep.getText().trim());
+            if(!hasil.adaPeringatan){
+                continue;
+            }
+            rincian.append(batasresep.pesan(hasil,namaObat.get(kode),satuanObat.get(kode)))
+                   .append("\n------------------------------------------------------------------\n\n");
+            kodePeriksa.add(kode);
+            hasilPeriksa.add(hasil);
+            if(hasil.adaBlokir()){
+                adaBlokir=true;
+            }
+        }
+        if(kodePeriksa.isEmpty()){
+            return true;
+        }
+        String keputusan="DIBATALKAN";
+        boolean lanjut=false;
+        if(adaBlokir){
+            JOptionPane.showMessageDialog(rootPane,rincian.toString(),
+                    "Resep Diblokir - Batas Obat Terlampaui",JOptionPane.ERROR_MESSAGE);
+        }else{
+            Object[] pilihan={"Ya, simpan resep","Tidak, saya perbaiki dulu"};
+            int jawab=JOptionPane.showOptionDialog(rootPane,rincian.toString()+"Apakah resep ini tetap disimpan?",
+                    "Konfirmasi Batas Peresepan Obat",JOptionPane.YES_NO_OPTION,JOptionPane.WARNING_MESSAGE,
+                    null,pilihan,pilihan[1]);
+            lanjut=(jawab==0);
+            if(lanjut){
+                keputusan="DILANJUTKAN";
+            }
+        }
+        for(int n=0;n<kodePeriksa.size();n++){
+            batasresep.catat(NoResep.getText().trim(),TNoRw.getText(),noRkmMedis,hasilPeriksa.get(n),
+                    namaObat.get(kodePeriksa.get(n)),keputusan,akses.getkode(),"pemeriksaan saat menyimpan resep");
+        }
+        return lanjut;
     }
     
     private void getCekStokRacikan() {
@@ -4299,7 +4478,68 @@ private void ppBersihkanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-F
                     tbDetailResepObatRacikan.setValueAt(0,tbDetailResepObatRacikan.getSelectedRow(),13);
                 }
             }
+            cekBatasResepRacikan();
         }               
+    }
+
+    /** Peringatan batas peresepan untuk kandungan obat racikan. */
+    private void cekBatasResepRacikan() {
+        int baris=tbDetailResepObatRacikan.getSelectedRow();
+        if(baris<0||baris>=tbDetailResepObatRacikan.getRowCount()||noRkmMedis.trim().equals("")){
+            return;
+        }
+        try {
+            String kode=tbDetailResepObatRacikan.getValueAt(baris,1).toString().trim();
+            if(kode.equals("")||batasSudahDiperingatkan.contains(kode)){
+                return;
+            }
+            double jml=jmlRacikanTersimpan(baris);
+            if(jml<=0){
+                return;
+            }
+            batasresep.Hasil hasil=batasresep.cek(noRkmMedis,kode,jml,NoResep.getText().trim());
+            if(!hasil.adaPeringatan){
+                return;
+            }
+            String nama=tbDetailResepObatRacikan.getValueAt(baris,2).toString();
+            String satuan=tbDetailResepObatRacikan.getValueAt(baris,3).toString();
+            batasSudahDiperingatkan.add(kode);
+            JOptionPane.showMessageDialog(rootPane,batasresep.pesan(hasil,nama,satuan),
+                    judulBatasResep(hasil),JOptionPane.WARNING_MESSAGE);
+            batasresep.catat(NoResep.getText().trim(),TNoRw.getText(),noRkmMedis,hasil,nama,
+                    "DILANJUTKAN",akses.getkode(),"peringatan saat pengisian racikan");
+            if(hasil.adaBlokir()){
+                tbDetailResepObatRacikan.setValueAt(0,baris,13);
+            }
+        } catch (Exception e) {
+        }
+    }
+
+    /** Jumlah kandungan obat pada satu baris racikan, dikali jumlah racikan yang dibuat. */
+    private double jmlRacikanTersimpan(int baris) {
+        double jml=0;
+        try {
+            jml=Valid.SetAngka(tbDetailResepObatRacikan.getValueAt(baris,13).toString());
+        } catch (Exception e) {
+            return 0;
+        }
+        if(jml<=0){
+            return 0;
+        }
+        try {
+            String no=tbDetailResepObatRacikan.getValueAt(baris,0).toString().trim();
+            for(int r2=0;r2<tbObatResepRacikan.getRowCount();r2++){
+                if(tbObatResepRacikan.getValueAt(r2,0).toString().trim().equals(no)){
+                    double jmlRacik=Valid.SetAngka(tbObatResepRacikan.getValueAt(r2,4).toString());
+                    if(jmlRacik>0){
+                        jml=jml*jmlRacik;
+                    }
+                    break;
+                }
+            }
+        } catch (Exception e) {
+        }
+        return jml;
     }
     
     public void pilihIterasi(String pilihaniterasi) {

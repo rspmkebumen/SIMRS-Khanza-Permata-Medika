@@ -1143,6 +1143,7 @@ import setting.DlgPasswordBPJS;
 import setting.DlgRuangOperasi;
 import setting.DlgSetHargaToko;
 import setting.DlgSetResepPerCaraBayar;
+import setting.DlgSetBatasResep;
 import smsui.frmSmsView;
 import surat.MasterTemplatePersetujuanPenolakanTindakan;
 import surat.PengumumanEPasien;
@@ -24084,6 +24085,18 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
         this.setCursor(Cursor.getDefaultCursor());
     }
     
+    private void btnSetBatasResepActionPerformed(java.awt.event.ActionEvent evt) {   
+        isTutup();
+        DlgHome.dispose();
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        DlgSetBatasResep aplikasi=new DlgSetBatasResep(this,false);
+        aplikasi.setSize(PanelUtama.getWidth(), PanelUtama.getHeight());
+        aplikasi.setLocationRelativeTo(PanelUtama);
+        aplikasi.setVisible(true);
+        aplikasi.isCek();
+        this.setCursor(Cursor.getDefaultCursor());
+    }
+    
     private void btnSkriningTOLACActionPerformed(java.awt.event.ActionEvent evt) {                                                        
         isTutup();
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
@@ -25012,7 +25025,7 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
             btnChecklistKriteriaKeluarIsolasi,btnBridgingTTESatuSehat,btnBridgingCompositionRMESatuSehat,btnRingkasanHutangVendorAsetInventaris,btnRingkasanBebanHutangLain,btnSetResepPerCaraBayar,
             btnSkriningTOLAC,btnAdmisiSkoringTOLAC,btnMonitoringTOLAC,btnHasilPersalinanTOLAC,btnLaporanReaksiTranfusi,btnPenilaianGRACEScore,btnPenilaianBISHOPScore,btnProfilRingkasRawatJalan,
             btnHasilUSGTestis,btnHasilUSGKepala,btnHasilUSGMammae,btnHasilPemeriksaanSpirometri,btnSuratPernyataanBersediaDirujuk,btnSuratPernyataanBersediaMenungguDiIGD,btnPenilaianAwalMedisRalanGigi,
-            btnLaporanMESO,btnPCRAICRAKelasKewaspadaan,btnPCRAICRAMatriksKelasKewaspadaan,btnPCRAICRAPengkajianRisikoInfeksi,btnPCRAICRAItemMonitoring,btnPCRAICRAMonitoring,btnPCRAICRAItemEvaluasi,btnPCRAICRAEvaluasiAkhir,btnPCRAICRAItemMonitoringKonstruksi,btnPCRAICRAMonitoringKonstruksi,btnPCRAICRAItemEvaluasiKonstruksi,btnPCRAICRAEvaluasiKonstruksi,btnPCRAICRARekapStatusProyek,btnPCRAICRAJadwalMonitoringKonstruksi,btnPCRAICRAJadwalMonitoringInfeksi,btnPCRAICRAPengingatMonitoringKonstruksi,btnPCRAICRAPengingatMonitoringInfeksi,btnPCRAICRAAnalisisTemuanKonstruksi,btnPCRAICRAAnalisisTemuanInfeksi,btnPCRAICRARekapKinerjaKontraktor,btnPCRAICRARekapKepatuhanKonstruksi,btnPCRAICRARekapKepatuhanInfeksi;
+            btnLaporanMESO,btnPCRAICRAKelasKewaspadaan,btnPCRAICRAMatriksKelasKewaspadaan,btnPCRAICRAPengkajianRisikoInfeksi,btnPCRAICRAItemMonitoring,btnPCRAICRAMonitoring,btnPCRAICRAItemEvaluasi,btnPCRAICRAEvaluasiAkhir,btnPCRAICRAItemMonitoringKonstruksi,btnPCRAICRAMonitoringKonstruksi,btnPCRAICRAItemEvaluasiKonstruksi,btnPCRAICRAEvaluasiKonstruksi,btnPCRAICRARekapStatusProyek,btnPCRAICRAJadwalMonitoringKonstruksi,btnPCRAICRAJadwalMonitoringInfeksi,btnPCRAICRAPengingatMonitoringKonstruksi,btnPCRAICRAPengingatMonitoringInfeksi,btnPCRAICRAAnalisisTemuanKonstruksi,btnPCRAICRAAnalisisTemuanInfeksi,btnPCRAICRARekapKinerjaKontraktor,btnPCRAICRARekapKepatuhanKonstruksi,btnPCRAICRARekapKepatuhanInfeksi,btnSetBatasResep;
     
     public void isWall(){
         try{            
@@ -31403,6 +31416,11 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
                 Panelmenu.add(btnSetResepPerCaraBayar);
                 jmlmenu++;
             }
+            
+            if(akses.getset_batas_resep()==true){
+                Panelmenu.add(btnSetBatasResep);
+                jmlmenu++;
+            }
         }    
     }
 
@@ -37636,6 +37654,11 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
         
         if(akses.getset_resep_per_cara_bayar()==true){
             Panelmenu.add(btnSetResepPerCaraBayar);
+            jmlmenu++;
+        }
+        
+        if(akses.getset_batas_resep()==true){
+            Panelmenu.add(btnSetBatasResep);
             jmlmenu++;
         }
     }
@@ -46379,6 +46402,13 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
                 jmlmenu++;
             } 
         }
+        
+        if(akses.getset_batas_resep()==true){
+            if(btnSetBatasResep.getText().toLowerCase().trim().contains(TCari.getText().toLowerCase().trim())){
+                Panelmenu.add(btnSetBatasResep);
+                jmlmenu++;
+            } 
+        }
     }
     
     private void sembunyikanDialog() {
@@ -52480,6 +52510,14 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
         btnSetResepPerCaraBayar.setName("btnSetResepPerCaraBayar"); 
         btnSetResepPerCaraBayar.setPreferredSize(new java.awt.Dimension(200, 90));
         btnSetResepPerCaraBayar.addActionListener(this::btnSetResepPerCaraBayarActionPerformed);
+        
+        btnSetBatasResep = new widget.ButtonBig();
+        btnSetBatasResep.setIcon(new javax.swing.ImageIcon(getClass().getResource("/48x48/medicament_18179836.png")));
+        btnSetBatasResep.setText("Batas Peresepan Obat");
+        btnSetBatasResep.setIconTextGap(0);
+        btnSetBatasResep.setName("btnSetBatasResep"); 
+        btnSetBatasResep.setPreferredSize(new java.awt.Dimension(200, 90));
+        btnSetBatasResep.addActionListener(this::btnSetBatasResepActionPerformed);
         
         btnSkriningTOLAC = new widget.ButtonBig();
         btnSkriningTOLAC.setIcon(new javax.swing.ImageIcon(getClass().getResource("/48x48/pregnant-woman_14373989.png")));

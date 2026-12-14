@@ -347,7 +347,17 @@ public class DlgSalinHakAkses extends JDialog {
         "satu_sehat_mapping_kptl_tindakan_operasi,satu_sehat_mapping_kptl_tarif_kamar,checklist_kriteria_keluar_isolasi,"+
         "satu_sehat_tanda_tangan_elektronik,satu_sehat_kirim_composition,ringkasan_hutang_vendor_inventaris,"+
         "ringkasan_beban_hutang_lain,set_resep_per_cara_bayar,skrining_tolac,admisi_skoring_tolac,monitoring_tolac,"+
-        "hasil_persalinan_tolac,laporan_reaksi_transfusi,penilaian_grace_scor"
+        "hasil_persalinan_tolac,laporan_reaksi_transfusi,penilaian_grace_scor,"+
+        "penilaian_bishop_scor,profil_ringkas_rawat_jalan,hasil_usg_testis,hasil_usg_kepala,"+
+        "hasil_usg_mammae,hasil_spirometri,surat_pernyataan_bersedia_dirujuk,surat_kesediaan_menunggu_igd,"+
+        "penilaian_awal_medis_gigi_mulut,laporan_meso,pcra_icra_kelas_kewaspadaan,pcra_icra_matriks_kelas_kewaspadaan,"+
+        "pcra_icra_pengkajian_risiko_infeksi,pcra_icra_item_monitoring_infeksi,pcra_icra_monitoring_infeksi,pcra_icra_item_evaluasi,"+
+        "pcra_icra_evaluasi_akhir,pcra_icra_item_monitoring_konstruksi,pcra_icra_monitoring_konstruksi,pcra_icra_item_evaluasi_konstruksi,"+
+        "pcra_icra_evaluasi_konstruksi,pcra_icra_rekap_status_proyek,pcra_icra_jadwal_monitoring_konstruksi,pcra_icra_jadwal_monitoring_infeksi,"+
+        "pcra_icra_pengingat_monitoring_konstruksi,pcra_icra_pengingat_monitoring_infeksi,pcra_icra_analisis_temuan_konstruksi,pcra_icra_analisis_temuan_infeksi,"+
+        "pcra_icra_rekap_kinerja_kontraktor,pcra_icra_rekap_kepatuhan_konstruksi,pcra_icra_rekap_kepatuhan_infeksi,rekap_kepatuhan_kebersihan_tangan,"+
+        "skp_rekap_kepatuhan_petugas,rekap_kepatuhan_bundle_hais,"+
+        "set_batas_resep"
         ).split(",");
 
     static final String SAMA = "Sama";
