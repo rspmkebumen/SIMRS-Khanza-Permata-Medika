@@ -100,6 +100,46 @@ public class koneksiDB {
         }
     }
 
+    /**
+     * Khanza memakai tanggal '0000-00-00' sebagai penanda "belum ada".
+     * Pada MySQL/MariaDB baru, mode NO_ZERO_DATE / NO_ZERO_IN_DATE membuat
+     * penulisan tanggal itu gagal (SQLException: Incorrect DATE value: '0000-00-00').
+     * Mode ketat lainnya (STRICT_TRANS_TABLES, ONLY_FULL_GROUP_BY) tetap dipertahankan.
+     */
+    private static void longgarkanModeTanggal() {
+        Statement st = null;
+        java.sql.ResultSet rs = null;
+        try {
+            st = connection.createStatement();
+            rs = st.executeQuery("select @@session.sql_mode");
+            String mode = "";
+            if (rs.next()) {
+                mode = rs.getString(1) == null ? "" : rs.getString(1);
+            }
+            String modeBaru = mode.replace("NO_ZERO_DATE", "").replace("NO_ZERO_IN_DATE", "");
+            modeBaru = modeBaru.replaceAll(",+", ",").replaceAll("^,", "").replaceAll(",$", "");
+            if (!modeBaru.equals(mode)) {
+                st.execute("set session sql_mode='" + modeBaru.replace("'", "") + "'");
+                System.out.println("Notifikasi : mode tanggal longgar diaktifkan (" + modeBaru + ")");
+            }
+        } catch (Exception e) {
+            System.out.println("Notifikasi : gagal menyesuaikan sql_mode -> " + e);
+        } finally {
+            try {
+                if (rs != null) {
+                    rs.close();
+                }
+            } catch (Exception e) {
+            }
+            try {
+                if (st != null) {
+                    st.close();
+                }
+            } catch (Exception e) {
+            }
+        }
+    }
+
     private static void reconnect() throws SQLException {
         closeConnection();
         int retries = 5;
@@ -108,6 +148,7 @@ public class koneksiDB {
                 connection=dataSource.getConnection();
                 connection.setAutoCommit(true);
                 connection.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+                longgarkanModeTanggal();
                 System.out.println(
                     "  Koneksi Berhasil. Sorry bro loading, silahkan baca dulu.... \n\n"+
                     "	Software ini adalah Software Menejemen Rumah Sakit/Klinik/\n" +
