@@ -51,12 +51,30 @@ public final class PanelRiwayatSoap extends JPanel {
     private OperationEditHandler operationEditHandler;
     private List<Entry> lastLoadedEntries = new ArrayList<>();
     private int lastLoadedTab = -1;
+    private final List<String> tabNames = new ArrayList<>();
+    private final List<Integer> tabKinds = new ArrayList<>();
+    private int obatTabIndex = -1;
 
-    private static final String[] TAB_NAMES = {
-        "SOAPIE", "OBAT & BHP", "LABORATORIUM", "RADIOLOGI", "OPERASI"
+    /* Jenis isi tiap tab, dipakai untuk memilih query yang dijalankan. */
+    private static final int KIND_SOAP = 0;
+    private static final int KIND_RESUME = 1;
+    private static final int KIND_OBAT = 2;
+    private static final int KIND_LAB = 3;
+    private static final int KIND_RADIOLOGI = 4;
+    private static final int KIND_OPERASI = 5;
+
+    private static final String[] TAB_NAMES_RANAP = {
+        "SOAPIE", "RESUME", "OBAT & BHP", "LABORATORIUM", "RADIOLOGI", "OPERASI"
     };
-    private static final int[] TAB_CATEGORIES_RANAP = {1, 2, 3, 4, 5};
-    private static final int[] TAB_CATEGORIES_RALAN = {0, 2, 3, 4};
+    private static final String[] TAB_NAMES_RALAN = {
+        "SOAPIE", "RESUME", "OBAT & BHP", "LABORATORIUM", "RADIOLOGI"
+    };
+    private static final int[] TAB_KINDS_RANAP = {
+        KIND_SOAP, KIND_RESUME, KIND_OBAT, KIND_LAB, KIND_RADIOLOGI, KIND_OPERASI
+    };
+    private static final int[] TAB_KINDS_RALAN = {
+        KIND_SOAP, KIND_RESUME, KIND_OBAT, KIND_LAB, KIND_RADIOLOGI
+    };
 
     public PanelRiwayatSoap(Connection connection) {
         this(connection, Executors.newSingleThreadExecutor(), true, true, false, true);
@@ -104,8 +122,11 @@ public final class PanelRiwayatSoap extends JPanel {
             add(top, BorderLayout.NORTH);
         }
 
-        for (String tabName : TAB_NAMES) {
-            if (!includeOperationTab && "OPERASI".equals(tabName)) {
+        String[] namaTab = rawatJalan ? TAB_NAMES_RALAN : TAB_NAMES_RANAP;
+        int[] jenisTab = rawatJalan ? TAB_KINDS_RALAN : TAB_KINDS_RANAP;
+        for (int i = 0; i < namaTab.length; i++) {
+            final int kind = jenisTab[i];
+            if (!includeOperationTab && KIND_OPERASI == kind) {
                 continue;
             }
             JEditorPane content = new JEditorPane();
@@ -123,8 +144,8 @@ public final class PanelRiwayatSoap extends JPanel {
                     if (!expandedIssued.remove(noResep)) {
                         expandedIssued.add(noResep);
                     }
-                    if (lastLoadedTab == 1) {
-                        content.setText(render(lastLoadedEntries, lastLoadedTab));
+                    if (lastLoadedTab == obatTabIndex) {
+                        content.setText(render(lastLoadedEntries, tabNameAt(lastLoadedTab)));
                     }
                 } else if (event.getEventType() == HyperlinkEvent.EventType.ACTIVATED
                         && event.getDescription() != null
@@ -148,8 +169,13 @@ public final class PanelRiwayatSoap extends JPanel {
             });
             JScrollPane scroll = new JScrollPane(content);
             scroll.setBorder(BorderFactory.createLineBorder(new Color(226, 234, 229)));
-            tabs.addTab(tabName, scroll);
+            tabs.addTab(namaTab[i], scroll);
             contents.add(content);
+            tabNames.add(namaTab[i]);
+            tabKinds.add(kind);
+            if (kind == KIND_OBAT) {
+                obatTabIndex = contents.size() - 1;
+            }
         }
         tabs.addTab("PEMERIKSAAN TTV", ttvHistory);
         tabs.setFont(new Font("Tahoma", Font.PLAIN, 10));
@@ -187,31 +213,35 @@ public final class PanelRiwayatSoap extends JPanel {
         if (tabIndex < 0) {
             return;
         }
-        if (tabIndex == contents.size()) {
+        if (tabIndex >= contents.size()) {
             ttvHistory.setNoRawat(noRawat);
             return;
         }
+        final int kind = tabKinds.get(tabIndex);
         final long request = requestSequence.incrementAndGet();
-        contents.get(tabIndex).setText(message("Memuat " + TAB_NAMES[tabIndex].toLowerCase() + "…"));
+        contents.get(tabIndex).setText(message("Memuat " + tabNameAt(tabIndex).toLowerCase() + "…"));
         try {
-            loader.submit(() -> loadTab(noRawat, tabIndex, request));
+            loader.submit(() -> loadTab(noRawat, tabIndex, kind, request));
         } catch (RejectedExecutionException ignored) {
             // The parent dialog is closing.
         }
     }
 
-    private void loadTab(String noRawat, int tabIndex, long request) {
+    private String tabNameAt(int index) {
+        return index >= 0 && index < tabNames.size() ? tabNames.get(index) : "";
+    }
+
+    private void loadTab(String noRawat, int tabIndex, int kind, long request) {
         List<Entry> entries = new ArrayList<>();
         String error = null;
         try {
-            int[] categories = rawatJalan ? TAB_CATEGORIES_RALAN : TAB_CATEGORIES_RANAP;
-            entries = query(noRawat, categories[tabIndex]);
+            entries = query(noRawat, kind);
         } catch (Exception exception) {
             error = "Riwayat tidak dapat dimuat. Periksa koneksi database dan struktur tabel.";
             System.out.println("Notifikasi riwayat pasien: " + exception.getClass().getSimpleName());
         }
         final List<Entry> loadedEntries = entries;
-        final String html = error == null ? render(loadedEntries, tabIndex) : message(error);
+        final String html = error == null ? render(loadedEntries, tabNameAt(tabIndex)) : message(error);
         SwingUtilities.invokeLater(() -> {
             if (requestSequence.get() == request && tabs.getSelectedIndex() == tabIndex && !loader.isShutdown()) {
                 lastLoadedEntries = loadedEntries;
@@ -222,19 +252,22 @@ public final class PanelRiwayatSoap extends JPanel {
         });
     }
 
-    private List<Entry> query(String noRawat, int category) throws Exception {
-        if (category == 2) {
+    private List<Entry> query(String noRawat, int kind) throws Exception {
+        if (kind == KIND_RESUME) {
+            return queryResume(noRawat);
+        }
+        if (kind == KIND_OBAT) {
             return queryResep(noRawat);
         }
-        if (category == 3) {
+        if (kind == KIND_LAB) {
             return queryLaboratorium(noRawat);
         }
-        if (category == 4) {
+        if (kind == KIND_RADIOLOGI) {
             return queryRadiologi(noRawat);
         }
         String sql;
-        switch (category) {
-            case 0:
+        switch (kind) {
+            case KIND_SOAP:
                 if (rawatJalan) {
                     sql = "select p.tgl_perawatan as tanggal,p.jam_rawat as jam,coalesce(pg.nama,'') as judul,"
                         + "concat('S: ',coalesce(p.keluhan,''),'\\nO: ',coalesce(p.pemeriksaan,''),"
@@ -244,29 +277,16 @@ public final class PanelRiwayatSoap extends JPanel {
                         + "left join pegawai pg on p.nip=pg.nik where p.no_rawat=? "
                         + "order by p.tgl_perawatan desc,p.jam_rawat desc";
                 } else {
-                    sql = "select p.tgl_perawatan as tanggal,p.jam_rawat as jam,'Pemeriksaan' as judul,"
-                        + "concat('Suhu: ',coalesce(p.suhu_tubuh,'-'),' °C | Tensi: ',coalesce(p.tensi,'-'),"
-                        + "' | Nadi: ',coalesce(p.nadi,'-'),' | RR: ',coalesce(p.respirasi,'-'),"
-                        + "' | SpO2: ',coalesce(p.spo2,'-'),'% | GCS: ',coalesce(p.gcs,'-'),"
-                        + "' | Kesadaran: ',coalesce(p.kesadaran,'-'),'\\nKeluhan: ',coalesce(p.keluhan,''),"
-                        + "'\\nPemeriksaan: ',coalesce(p.pemeriksaan,'')) as isi from pemeriksaan_ranap p "
-                        + "where p.no_rawat=? order by p.tgl_perawatan desc,p.jam_rawat desc";
+                    sql = "select p.tgl_perawatan as tanggal,p.jam_rawat as jam,coalesce(pg.nama,'') as judul,"
+                        + "concat('S: ',coalesce(p.keluhan,''),'\\nO: ',coalesce(p.pemeriksaan,''),"
+                        + "'\\nA: ',coalesce(p.penilaian,''),'\\nP: ',coalesce(p.rtl,''),"
+                        + "'\\nAlergi: ',coalesce(p.alergi,''),'\\nInstruksi: ',coalesce(p.instruksi,''),"
+                        + "'\\nEvaluasi: ',coalesce(p.evaluasi,'')) as isi from pemeriksaan_ranap p "
+                        + "left join pegawai pg on p.nip=pg.nik where p.no_rawat=? "
+                        + "order by p.tgl_perawatan desc,p.jam_rawat desc";
                 }
                 break;
-            case 1:
-                sql = "select p.tgl_perawatan as tanggal,p.jam_rawat as jam,coalesce(pg.nama,'') as judul,"
-                    + "concat('S: ',coalesce(p.keluhan,''),'\\nO: ',coalesce(p.pemeriksaan,''),"
-                    + "'\\nA: ',coalesce(p.penilaian,''),'\\nP: ',coalesce(p.rtl,''),"
-                    + "'\\nAlergi: ',coalesce(p.alergi,''),'\\nInstruksi: ',coalesce(p.instruksi,''),"
-                    + "'\\nEvaluasi: ',coalesce(p.evaluasi,'')) as isi from pemeriksaan_ranap p "
-                    + "left join pegawai pg on p.nip=pg.nik where p.no_rawat=? "
-                    + "order by p.tgl_perawatan desc,p.jam_rawat desc";
-                break;
-            case 4:
-                sql = "select r.tgl_periksa as tanggal,r.jam as jam,'Hasil Radiologi' as judul,r.hasil as isi "
-                    + "from hasil_radiologi r where r.no_rawat=? order by r.tgl_periksa desc,r.jam desc";
-                break;
-            case 5:
+            case KIND_OPERASI:
                 sql = "select date(o.tgl_operasi) as tanggal,time(o.tgl_operasi) as jam,"
                     + "p.nm_perawatan as judul,concat('Jenis anestesi: ',coalesce(o.jenis_anasthesi,'-'),"
                     + "' | Kategori: ',coalesce(o.kategori,'-'),case when lo.tanggal is null then '' else "
@@ -281,33 +301,15 @@ public final class PanelRiwayatSoap extends JPanel {
                     + "left join laporan_operasi lo on lo.no_rawat=o.no_rawat and lo.tanggal=o.tgl_operasi "
                     + "where o.no_rawat=? order by o.tgl_operasi desc";
                 break;
-            case 6:
-                sql = "select x.tanggal,x.jam,x.judul,x.isi from ("
-                    + "select d.tgl_perawatan as tanggal,d.jam_rawat as jam,j.nm_perawatan as judul,"
-                    + "concat('Dokter: ',coalesce(dr.nm_dokter,'')) as isi from rawat_inap_dr d "
-                    + "inner join jns_perawatan_inap j on d.kd_jenis_prw=j.kd_jenis_prw "
-                    + "inner join dokter dr on d.kd_dokter=dr.kd_dokter where d.no_rawat=? union all "
-                    + "select d.tgl_perawatan,d.jam_rawat,j.nm_perawatan,concat('Petugas: ',coalesce(pt.nama,'')) "
-                    + "from rawat_inap_pr d inner join jns_perawatan_inap j on d.kd_jenis_prw=j.kd_jenis_prw "
-                    + "inner join petugas pt on d.nip=pt.nip where d.no_rawat=? union all "
-                    + "select d.tgl_perawatan,d.jam_rawat,j.nm_perawatan,concat('Dokter: ',coalesce(dr.nm_dokter,''),"
-                    + "' | Petugas: ',coalesce(pt.nama,'')) from rawat_inap_drpr d "
-                    + "inner join jns_perawatan_inap j on d.kd_jenis_prw=j.kd_jenis_prw "
-                    + "inner join dokter dr on d.kd_dokter=dr.kd_dokter inner join petugas pt on d.nip=pt.nip "
-                    + "where d.no_rawat=?) x order by x.tanggal desc,x.jam desc";
-                break;
             default:
                 return new ArrayList<>();
         }
         List<Entry> entries = new ArrayList<>();
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            int parameters = category == 6 ? 3 : 1;
-            for (int i = 1; i <= parameters; i++) {
-                statement.setString(i, noRawat);
-            }
+            statement.setString(1, noRawat);
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) {
-                    if (category == 5) {
+                    if (kind == KIND_OPERASI) {
                         entries.add(new Entry(result.getString("tanggal"), result.getString("jam"),
                                 result.getString("judul"), result.getString("isi"), true));
                     } else {
@@ -318,6 +320,135 @@ public final class PanelRiwayatSoap extends JPanel {
             }
         }
         return entries;
+    }
+
+    private List<Entry> queryResume(String noRawat) throws Exception {
+        return rawatJalan ? queryResumeRalan(noRawat) : queryResumeRanap(noRawat);
+    }
+
+    private List<Entry> queryResumeRalan(String noRawat) throws Exception {
+        String sql = "select rp.tgl_registrasi as tanggal,rp.jam_reg as jam,coalesce(d.nm_dokter,'') as dokter,"
+                + "r.keluhan_utama,r.jalannya_penyakit,r.pemeriksaan_penunjang,r.hasil_laborat,"
+                + "r.diagnosa_utama,r.kd_diagnosa_utama,r.diagnosa_sekunder,r.kd_diagnosa_sekunder,"
+                + "r.diagnosa_sekunder2,r.kd_diagnosa_sekunder2,r.diagnosa_sekunder3,r.kd_diagnosa_sekunder3,"
+                + "r.diagnosa_sekunder4,r.kd_diagnosa_sekunder4,r.prosedur_utama,r.kd_prosedur_utama,"
+                + "r.prosedur_sekunder,r.kd_prosedur_sekunder,r.prosedur_sekunder2,r.kd_prosedur_sekunder2,"
+                + "r.prosedur_sekunder3,r.kd_prosedur_sekunder3,r.kondisi_pulang,r.obat_pulang "
+                + "from resume_pasien r inner join reg_periksa rp on rp.no_rawat=r.no_rawat "
+                + "left join dokter d on r.kd_dokter=d.kd_dokter where r.no_rawat=?";
+        List<Entry> entries = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, noRawat);
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    List<String[]> fields = new ArrayList<>();
+                    fields.add(new String[]{"Keluhan Utama", result.getString("keluhan_utama")});
+                    fields.add(new String[]{"Jalannya Penyakit", result.getString("jalannya_penyakit")});
+                    fields.add(new String[]{"Pemeriksaan Penunjang", result.getString("pemeriksaan_penunjang")});
+                    fields.add(new String[]{"Hasil Laboratorium", result.getString("hasil_laborat")});
+                    fields.add(new String[]{"Kondisi Pulang", result.getString("kondisi_pulang")});
+                    fields.add(new String[]{"Obat Pulang", result.getString("obat_pulang")});
+                    List<String[]> coding = new ArrayList<>();
+                    addCoding(coding, "Diagnosa", "Utama",
+                            result.getString("kd_diagnosa_utama"), result.getString("diagnosa_utama"));
+                    addCoding(coding, "Diagnosa", "Sekunder",
+                            result.getString("kd_diagnosa_sekunder"), result.getString("diagnosa_sekunder"));
+                    addCoding(coding, "Diagnosa", "Sekunder 2",
+                            result.getString("kd_diagnosa_sekunder2"), result.getString("diagnosa_sekunder2"));
+                    addCoding(coding, "Diagnosa", "Sekunder 3",
+                            result.getString("kd_diagnosa_sekunder3"), result.getString("diagnosa_sekunder3"));
+                    addCoding(coding, "Diagnosa", "Sekunder 4",
+                            result.getString("kd_diagnosa_sekunder4"), result.getString("diagnosa_sekunder4"));
+                    addCoding(coding, "Prosedur", "Utama",
+                            result.getString("kd_prosedur_utama"), result.getString("prosedur_utama"));
+                    addCoding(coding, "Prosedur", "Sekunder",
+                            result.getString("kd_prosedur_sekunder"), result.getString("prosedur_sekunder"));
+                    addCoding(coding, "Prosedur", "Sekunder 2",
+                            result.getString("kd_prosedur_sekunder2"), result.getString("prosedur_sekunder2"));
+                    addCoding(coding, "Prosedur", "Sekunder 3",
+                            result.getString("kd_prosedur_sekunder3"), result.getString("prosedur_sekunder3"));
+                    entries.add(new Entry(result.getString("tanggal"), result.getString("jam"),
+                            "Resume Medis Rawat Jalan", result.getString("dokter"), fields, coding));
+                }
+            }
+        }
+        return entries;
+    }
+
+    private List<Entry> queryResumeRanap(String noRawat) throws Exception {
+        String sql = "select rp.tgl_registrasi as tanggal,rp.jam_reg as jam,coalesce(d.nm_dokter,'') as dokter,"
+                + "r.diagnosa_awal,r.alasan,r.keluhan_utama,r.pemeriksaan_fisik,r.jalannya_penyakit,"
+                + "r.pemeriksaan_penunjang,r.hasil_laborat,r.tindakan_dan_operasi,r.obat_di_rs,"
+                + "r.alergi,r.diet,r.lab_belum,r.edukasi,r.cara_keluar,r.ket_keluar,r.keadaan,r.ket_keadaan,"
+                + "r.dilanjutkan,r.ket_dilanjutkan,r.kontrol,r.obat_pulang,"
+                + "r.diagnosa_utama,r.kd_diagnosa_utama,r.diagnosa_sekunder,r.kd_diagnosa_sekunder,"
+                + "r.diagnosa_sekunder2,r.kd_diagnosa_sekunder2,r.diagnosa_sekunder3,r.kd_diagnosa_sekunder3,"
+                + "r.diagnosa_sekunder4,r.kd_diagnosa_sekunder4,r.prosedur_utama,r.kd_prosedur_utama,"
+                + "r.prosedur_sekunder,r.kd_prosedur_sekunder,r.prosedur_sekunder2,r.kd_prosedur_sekunder2,"
+                + "r.prosedur_sekunder3,r.kd_prosedur_sekunder3 "
+                + "from resume_pasien_ranap r inner join reg_periksa rp on rp.no_rawat=r.no_rawat "
+                + "left join dokter d on r.kd_dokter=d.kd_dokter where r.no_rawat=?";
+        List<Entry> entries = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, noRawat);
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    List<String[]> fields = new ArrayList<>();
+                    fields.add(new String[]{"Diagnosa Awal", result.getString("diagnosa_awal")});
+                    fields.add(new String[]{"Alasan Dirawat", result.getString("alasan")});
+                    fields.add(new String[]{"Keluhan Utama", result.getString("keluhan_utama")});
+                    fields.add(new String[]{"Pemeriksaan Fisik", result.getString("pemeriksaan_fisik")});
+                    fields.add(new String[]{"Jalannya Penyakit", result.getString("jalannya_penyakit")});
+                    fields.add(new String[]{"Pemeriksaan Penunjang", result.getString("pemeriksaan_penunjang")});
+                    fields.add(new String[]{"Hasil Laboratorium", result.getString("hasil_laborat")});
+                    fields.add(new String[]{"Tindakan dan Operasi", result.getString("tindakan_dan_operasi")});
+                    fields.add(new String[]{"Obat di RS", result.getString("obat_di_rs")});
+                    fields.add(new String[]{"Alergi", result.getString("alergi")});
+                    fields.add(new String[]{"Diet", result.getString("diet")});
+                    fields.add(new String[]{"Laboratorium Belum Selesai", result.getString("lab_belum")});
+                    fields.add(new String[]{"Edukasi", result.getString("edukasi")});
+                    fields.add(new String[]{"Cara Keluar", result.getString("cara_keluar")});
+                    fields.add(new String[]{"Keterangan Keluar", result.getString("ket_keluar")});
+                    fields.add(new String[]{"Keadaan Saat Pulang", result.getString("keadaan")});
+                    fields.add(new String[]{"Keterangan Keadaan", result.getString("ket_keadaan")});
+                    fields.add(new String[]{"Dilanjutkan", result.getString("dilanjutkan")});
+                    fields.add(new String[]{"Keterangan Dilanjutkan", result.getString("ket_dilanjutkan")});
+                    fields.add(new String[]{"Kontrol", result.getString("kontrol")});
+                    fields.add(new String[]{"Obat Pulang", result.getString("obat_pulang")});
+                    List<String[]> coding = new ArrayList<>();
+                    addCoding(coding, "Diagnosa", "Utama",
+                            result.getString("kd_diagnosa_utama"), result.getString("diagnosa_utama"));
+                    addCoding(coding, "Diagnosa", "Sekunder",
+                            result.getString("kd_diagnosa_sekunder"), result.getString("diagnosa_sekunder"));
+                    addCoding(coding, "Diagnosa", "Sekunder 2",
+                            result.getString("kd_diagnosa_sekunder2"), result.getString("diagnosa_sekunder2"));
+                    addCoding(coding, "Diagnosa", "Sekunder 3",
+                            result.getString("kd_diagnosa_sekunder3"), result.getString("diagnosa_sekunder3"));
+                    addCoding(coding, "Diagnosa", "Sekunder 4",
+                            result.getString("kd_diagnosa_sekunder4"), result.getString("diagnosa_sekunder4"));
+                    addCoding(coding, "Prosedur", "Utama",
+                            result.getString("kd_prosedur_utama"), result.getString("prosedur_utama"));
+                    addCoding(coding, "Prosedur", "Sekunder",
+                            result.getString("kd_prosedur_sekunder"), result.getString("prosedur_sekunder"));
+                    addCoding(coding, "Prosedur", "Sekunder 2",
+                            result.getString("kd_prosedur_sekunder2"), result.getString("prosedur_sekunder2"));
+                    addCoding(coding, "Prosedur", "Sekunder 3",
+                            result.getString("kd_prosedur_sekunder3"), result.getString("prosedur_sekunder3"));
+                    entries.add(new Entry(result.getString("tanggal"), result.getString("jam"),
+                            "Resume Medis Rawat Inap", result.getString("dokter"), fields, coding));
+                }
+            }
+        }
+        return entries;
+    }
+
+    private void addCoding(List<String[]> rows, String jenis, String tipe, String kode, String nama) {
+        String kodeBersih = value(kode).trim();
+        String namaBersih = value(nama).trim();
+        if (kodeBersih.isEmpty() && namaBersih.isEmpty()) {
+            return;
+        }
+        rows.add(new String[]{jenis, tipe, kodeBersih, namaBersih});
     }
 
     private List<Entry> queryLaboratorium(String noRawat) throws Exception {
@@ -411,7 +542,7 @@ public final class PanelRiwayatSoap extends JPanel {
         String sql = "select r.no_resep,r.tgl_peresepan,r.jam_peresepan,r.tgl_perawatan,r.jam,"
                 + "r.kd_dokter,coalesce(d.nm_dokter,'') as dokter,r.status,r.tgl_penyerahan,r.jam_penyerahan "
                 + "from resep_obat r left join dokter d on r.kd_dokter=d.kd_dokter "
-                + "where r.no_rawat=? order by coalesce(nullif(r.tgl_peresepan,'0000-00-00'),r.tgl_perawatan) desc,"
+                + "where r.no_rawat=? order by coalesce(nullif(cast(r.tgl_peresepan as char),'0000-00-00'),r.tgl_perawatan) desc,"
                 + "coalesce(r.jam_peresepan,r.jam) desc,r.no_resep desc";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, noRawat);
@@ -523,9 +654,9 @@ public final class PanelRiwayatSoap extends JPanel {
                 issuedItems, true);
     }
 
-    private String render(List<Entry> entries, int category) {
+    private String render(List<Entry> entries, String tabName) {
         if (entries.isEmpty()) {
-            return message("Belum ada data " + TAB_NAMES[category].toLowerCase() + " untuk No. Rawat ini.");
+            return message("Belum ada data " + tabName.toLowerCase() + " untuk No. Rawat ini.");
         }
         StringBuilder html = new StringBuilder("<html><body style='font-family:Tahoma,Arial;font-size:10pt;color:#34483e'>");
         html.append("<p style='color:#78877f;font-size:9pt'>Menampilkan seluruh data pada No. Rawat ini: ")
@@ -545,6 +676,10 @@ public final class PanelRiwayatSoap extends JPanel {
             }
             if (entry.radiology) {
                 appendRadiologyCard(html, entry);
+                continue;
+            }
+            if (!entry.resumeFields.isEmpty()) {
+                appendResumeCard(html, entry);
                 continue;
             }
             html.append("<div style='border:1px solid #dce8e1;border-left:3px solid #3d9b6b;padding:8px;margin:7px 0;background:#fff'>")
@@ -579,6 +714,54 @@ public final class PanelRiwayatSoap extends JPanel {
             html.append("</div>");
         }
         html.append("</div>");
+    }
+
+    private void appendResumeCard(StringBuilder html, Entry entry) {
+        html.append("<div style='border:1px solid #dce8e1;border-left:3px solid #3d9b6b;padding:9px;margin:8px 0;background:#fff'>")
+                .append("<b style='color:#275a43'>").append(escape(entry.date)).append(" &nbsp; ")
+                .append(escape(entry.time)).append("</b><br><b style='font-size:11pt'>")
+                .append(escape(entry.title)).append("</b>");
+        if (!entry.doctor.isEmpty()) {
+            html.append("<div style='color:#58685f;margin:5px 0 0'>Dokter DPJP: ")
+                    .append(escape(entry.doctor)).append("</div>");
+        }
+        html.append("<hr style='border:0;border-top:1px solid #e6eee9'>");
+        html.append("<table width='100%' cellpadding='5' cellspacing='0' style='border-collapse:collapse'>");
+        for (String[] field : entry.resumeFields) {
+            appendResumeField(html, field[0], field.length > 1 ? field[1] : "");
+        }
+        html.append("</table>");
+        if (!entry.resumeCoding.isEmpty()) {
+            html.append("<div style='margin-top:10px'><b>Diagnosa &amp; Prosedur</b>")
+                    .append("<table width='100%' cellpadding='5' cellspacing='0' style='border-collapse:collapse;margin-top:4px'>")
+                    .append("<tr style='background:#eef5f1'>")
+                    .append("<th align='left' style='border:1px solid #dce8e1'>Jenis</th>")
+                    .append("<th align='left' style='border:1px solid #dce8e1'>Tipe</th>")
+                    .append("<th align='left' style='border:1px solid #dce8e1'>Kode</th>")
+                    .append("<th align='left' style='border:1px solid #dce8e1'>Nama</th></tr>");
+            for (String[] row : entry.resumeCoding) {
+                html.append("<tr>");
+                for (int i = 0; i < 4; i++) {
+                    html.append("<td valign='top' style='border:1px solid #e3ebe6'>")
+                            .append(escape(row.length > i ? row[i] : "")).append("</td>");
+                }
+                html.append("</tr>");
+            }
+            html.append("</table></div>");
+        }
+        html.append("</div>");
+    }
+
+    private void appendResumeField(StringBuilder html, String label, String isi) {
+        String nilai = value(isi).trim();
+        html.append("<tr><td valign='top' style='border:1px solid #e3ebe6;background:#f5f9f6;width:26%;font-weight:bold;color:#275a43'>")
+                .append(escape(label)).append("</td><td valign='top' style='border:1px solid #e3ebe6;line-height:1.4'>")
+                .append(nilai.isEmpty() ? "<span style='color:#9aa8a0'>-</span>" : barisGanda(nilai))
+                .append("</td></tr>");
+    }
+
+    private String barisGanda(String text) {
+        return escape(text).replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>");
     }
 
     private void appendOperationCard(StringBuilder html, Entry entry) {
@@ -770,6 +953,8 @@ public final class PanelRiwayatSoap extends JPanel {
         private final boolean operation;
         private final boolean radiology;
         private final List<String> radiologyImages;
+        private final List<String[]> resumeFields = new ArrayList<>();
+        private final List<String[]> resumeCoding = new ArrayList<>();
 
         private Entry(String date, String time, String title, String body) {
             this.date = date == null ? "" : date;
@@ -882,6 +1067,31 @@ public final class PanelRiwayatSoap extends JPanel {
             this.operation = false;
             this.radiology = true;
             this.radiologyImages = radiologyImages;
+        }
+
+        private Entry(String date, String time, String title, String doctor,
+                List<String[]> resumeFields, List<String[]> resumeCoding) {
+            this.date = date == null ? "" : date;
+            this.time = time == null ? "" : time;
+            this.title = title == null ? "" : title;
+            this.body = "";
+            this.prescription = false;
+            this.expansionKey = "";
+            this.doctor = doctor == null ? "" : doctor;
+            this.status = "";
+            this.issuedAt = "";
+            this.prescriptionItems = new ArrayList<>();
+            this.compoundItems = new ArrayList<>();
+            this.issuedItems = new ArrayList<>();
+            this.labExam = false;
+            this.labCode = "";
+            this.labCategory = "";
+            this.labRows = new ArrayList<>();
+            this.operation = false;
+            this.radiology = false;
+            this.radiologyImages = new ArrayList<>();
+            this.resumeFields.addAll(resumeFields);
+            this.resumeCoding.addAll(resumeCoding);
         }
     }
 }
