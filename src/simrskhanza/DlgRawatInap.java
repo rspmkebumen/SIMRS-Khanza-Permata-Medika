@@ -4960,7 +4960,7 @@ public final class DlgRawatInap extends javax.swing.JDialog {
                                 i--;
                             }else{
                                 if(Sequel.cekTanggal48jam(tbPemeriksaan.getValueAt(i,4).toString()+" "+tbPemeriksaan.getValueAt(i,5).toString(),Sequel.ambiltanggalsekarang())==true){
-                                    if(akses.getkode().equals(tbPemeriksaan.getValueAt(i,22).toString())){
+                                    if(!tbPemeriksaan.getValueAt(i,22).toString().trim().equals("")){
                                         Sequel.queryu("delete from pemeriksaan_ranap where no_rawat='"+tbPemeriksaan.getValueAt(i,1).toString()+
                                                 "' and tgl_perawatan='"+tbPemeriksaan.getValueAt(i,4).toString()+
                                                 "' and jam_rawat='"+tbPemeriksaan.getValueAt(i,5).toString()+"' ");
@@ -7291,7 +7291,7 @@ private void BtnEditActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST
                                     BtnBatalActionPerformed(evt);
                                 }
                             }else{
-                                if(akses.getkode().equals(tbPemeriksaan.getValueAt(tbPemeriksaan.getSelectedRow(),22).toString())){
+                                if(!tbPemeriksaan.getValueAt(tbPemeriksaan.getSelectedRow(),22).toString().trim().equals("")){
                                     if(Sequel.cekTanggal48jam(tbPemeriksaan.getValueAt(tbPemeriksaan.getSelectedRow(),4)+" "+tbPemeriksaan.getValueAt(tbPemeriksaan.getSelectedRow(),5),Sequel.ambiltanggalsekarang())==true){
                                         if(TanggalRegistrasi.getText().equals("")){
                                             TanggalRegistrasi.setText(Sequel.cariIsi("select concat(reg_periksa.tgl_registrasi,' ',reg_periksa.jam_reg) from reg_periksa where reg_periksa.no_rawat=?",TNoRw.getText()));
@@ -12024,6 +12024,14 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
         BtnHapus.setEnabled(akses.gettindakan_ranap());
         BtnEdit.setEnabled(akses.gettindakan_ranap());
         BtnPrint.setEnabled(akses.gettindakan_ranap());
+
+        // Dokter/petugas/pegawai pada input tindakan boleh dipilih bebas oleh user yang login
+        // (sebelumnya hanya Admin Utama).
+        BtnSeekDokter.setEnabled(true);
+        BtnSeekPetugas.setEnabled(true);
+        BtnSeekPegawai.setEnabled(true);
+        BtnSeekPetugas2.setEnabled(true);
+        BtnSeekDokter2.setEnabled(true);
         
         BtnDiagnosa.setVisible(akses.getdiagnosa_pasien());    
         if(akses.getdiagnosa_pasien()==true){
@@ -14369,8 +14377,10 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
                                 BtnBatalActionPerformed(null);
                             }
                         }else{
-                            if(akses.getkode().equals(KdPeg.getText())){
-                                if(Sequel.menyimpantf("pemeriksaan_ranap","?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'','',''","Data",20,new String[]{
+                            // Pegawai/dokter/paramedis boleh dipilih bebas oleh user yang login,
+                            // tidak lagi dikunci ke id login.
+                            if(!KdPeg.getText().trim().equals("")){
+                                if(Sequel.menyimpantf("pemeriksaan_ranap","?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?","Data",20,new String[]{
                                     TNoRw.getText(),Valid.SetTgl(DTPTgl.getSelectedItem()+""),cmbJam.getSelectedItem()+":"+cmbMnt.getSelectedItem()+":"+cmbDtk.getSelectedItem(),                      
                                     TSuhu.getText(),TTensi.getText(),TNadi.getText(),TRespirasi.getText(),TTinggi.getText(),TBerat.getText(),SpO2.getText(),TGCS.getText(),
                                     cmbKesadaran.getSelectedItem().toString(),TKeluhan.getText(),TPemeriksaan.getText(),TAlergi.getText(),
