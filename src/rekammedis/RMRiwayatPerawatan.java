@@ -10934,7 +10934,7 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
                             "penilaian_medis_igd.rpk,penilaian_medis_igd.rpd,penilaian_medis_igd.rpo,penilaian_medis_igd.alergi,penilaian_medis_igd.keadaan,penilaian_medis_igd.gcs,penilaian_medis_igd.kesadaran,"+
                             "penilaian_medis_igd.td,penilaian_medis_igd.nadi,penilaian_medis_igd.rr,penilaian_medis_igd.suhu,penilaian_medis_igd.spo,penilaian_medis_igd.bb,penilaian_medis_igd.tb,penilaian_medis_igd.kepala,"+
                             "penilaian_medis_igd.mata,penilaian_medis_igd.gigi,penilaian_medis_igd.leher,penilaian_medis_igd.thoraks,penilaian_medis_igd.abdomen,penilaian_medis_igd.ekstremitas,penilaian_medis_igd.genital,"+
-                            "penilaian_medis_igd.ket_fisik,penilaian_medis_igd.ket_lokalis,penilaian_medis_igd.ekg,penilaian_medis_igd.rad,penilaian_medis_igd.lab,penilaian_medis_igd.diagnosis,penilaian_medis_igd.tata,dokter.nm_dokter "+
+                            "penilaian_medis_igd.ket_fisik,penilaian_medis_igd.ket_lokalis,penilaian_medis_igd.ekg,penilaian_medis_igd.rad,penilaian_medis_igd.lab,penilaian_medis_igd.diagnosis,penilaian_medis_igd.perencanaan,penilaian_medis_igd.tata,dokter.nm_dokter "+
                             "from penilaian_medis_igd inner join dokter on penilaian_medis_igd.kd_dokter=dokter.kd_dokter "+
                             "where penilaian_medis_igd.no_rawat='"+norawat+"'").executeQuery();
                     if(rs2.next()){
@@ -11054,7 +11054,22 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
                                  "</tr>").append(
                                  "<tr>").append(
                                     "<td valign='top'>").append(
-                                       "VI. TATALAKSANA").append(  
+                                       "VI. KEBUTUHAN PELAYANAN").append(
+                                          "<table width='100%' border='0' align='center' cellpadding='3px' cellspacing='0px' class='tbl_form'>").append(
+                                          "<tr>").append(
+                                          "<td width='16%' border='0'>Preventif : ").append(rs2.getString("perencanaan").contains("Preventif")?"&#10003;":"-").append("</td>").append(
+                                          "<td width='16%' border='0'>Promotif : ").append(rs2.getString("perencanaan").contains("Promotif")?"&#10003;":"-").append("</td>").append(
+                                          "<td width='16%' border='0'>Kuratif : ").append(rs2.getString("perencanaan").contains("Kuratif")?"&#10003;":"-").append("</td>").append(
+                                          "<td width='18%' border='0'>Rehabilitatif : ").append(rs2.getString("perencanaan").contains("Rehabilitatif")?"&#10003;":"-").append("</td>").append(
+                                          "<td width='16%' border='0'>Intensif : ").append(rs2.getString("perencanaan").contains("Intensif")?"&#10003;":"-").append("</td>").append(
+                                          "<td width='16%' border='0'>Paliatif : ").append(rs2.getString("perencanaan").contains("Paliatif")?"&#10003;":"-").append("</td>").append(
+                                          "</tr>").append(
+                                          "</table>").append(
+                                       "</td>").append(
+                                    "</tr>").append(
+                                    "<tr>").append(
+                                       "<td valign='top'>").append(
+                                       "VII. TATALAKSANA").append(  
                                        "<table width='100%' border='0' align='center' cellpadding='3px' cellspacing='0px' class='tbl_form'>").append(
                                           "<tr>").append(
                                                "<td width='100%' border='0'>").append(rs2.getString("tata").replaceAll("(\r\n|\r|\n|\n\r)","<br>")).append("</td>").append(
