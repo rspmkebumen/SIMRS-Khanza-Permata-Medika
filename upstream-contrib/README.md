@@ -158,17 +158,20 @@ Tujuan push satu-satunya: `git@github-rspm:rspmkebumen/SIMRS-Khanza-Permata-Medi
 (remote `origin` di repo Permata, remote `rspm` di `pr-work`).
 Push ke `mas-elkhanza` sudah dimatikan di `pr-work` (`origin` pushurl = `no-push-lokal`).
 
-Catatan berat: cabang `pr/permata` dibuat di atas histori upstream, jadi kalau
-cabang itu di-push ke repo kita, GitHub akan menerima seluruh objek histori
-upstream (ratusan MB–2 GB). Kalau tujuannya hanya menyimpan hasil, `kirim/`
-(924 KB) sudah cukup dan itu yang dipakai sekarang.
+Status push (16 Des 2026):
 
-Kalau tetap ingin mencadangkan cabangnya:
+| Ref di repo kita | Isi |
+|---|---|
+| `main` | artefak: `upstream-contrib/` + `kirim/0001–0019` + `gabungan-semua.patch` |
+| `upstream-pr/permata` | cabang hasil port, 19 commit di atas `upstream/master` |
 
 ```bash
 cd ~/khanza-local/pr-work
 git push rspm pr/permata:upstream-pr/permata   # bukan ke origin!
 ```
+
+Push pertama sempat gagal (`remote end hung up`) karena pack ±600 MB; berhasil
+saat diulang dengan `GIT_SSH_COMMAND='ssh -o ServerAliveInterval=30'`.
 
 ## Aturan agar PR diterima
 
