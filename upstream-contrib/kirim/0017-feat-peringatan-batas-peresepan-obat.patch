@@ -1,0 +1,1520 @@
+From c891c79d6a300e468be0812eaadb986c4812fc4c Mon Sep 17 00:00:00 2001
+From: blackmevally <blackmevally@gmail.com>
+Date: Mon, 14 Dec 2026 11:18:36 +0700
+Subject: [PATCH 17/19] feat: peringatan batas peresepan obat
+
+- Kelas fungsi.batasresep menghitung batas jumlah obat per pasien
+  berdasarkan tabel set_batas_resep (per cara bayar/kategori).
+- DlgPeresepanDokter memberi peringatan saat jumlah obat melewati batas,
+  sekali per kode obat agar tidak berulang.
+- DlgSetBatasResep untuk mengatur batas per obat + menu di frmUtama.
+- Hak akses baru set_batas_resep: kolom dibaca opsional supaya aplikasi
+  tetap bisa login bila upgrade_peringatan_batas_resep.sql belum dijalankan.
+- DlgUser/DlgSalinHakAkses ikut menampilkan dan menyalin hak akses tsb.
+---
+ src/fungsi/akses.java                 |  12 +-
+ src/fungsi/batasresep.java            | 404 ++++++++++++++++++++++++++
+ src/inventory/DlgPeresepanDokter.java | 240 +++++++++++++++
+ src/setting/DlgSalinHakAkses.java     |  12 +-
+ src/setting/DlgSetBatasResep.java     | 392 +++++++++++++++++++++++++
+ src/setting/DlgUser.java              |  62 +++-
+ src/simrskhanza/frmUtama.java         |  40 ++-
+ upgrade_peringatan_batas_resep.sql    |  94 ++++++
+ 8 files changed, 1247 insertions(+), 9 deletions(-)
+ create mode 100644 src/fungsi/batasresep.java
+ create mode 100644 src/setting/DlgSetBatasResep.java
+ create mode 100644 upgrade_peringatan_batas_resep.sql
+
+diff --git a/src/fungsi/akses.java b/src/fungsi/akses.java
+index a4eed343a..82e993449 100755
+--- a/src/fungsi/akses.java
++++ b/src/fungsi/akses.java
+@@ -265,7 +265,7 @@ public final class akses {
+             intervensi_nyeri_nonfarmakologi=false,surat_pengajuan_cuti_pasien=false,checklist_kriteria_masuk_isolasi=false,satu_sehat_mapping_kptl_tindakan_ralan=false,
+             satu_sehat_mapping_kptl_tindakan_ranap=false,satu_sehat_mapping_kptl_tindakan_radiologi=false,satu_sehat_mapping_kptl_tindakan_laborat=false,satu_sehat_mapping_kptl_tindakan_operasi=false,
+             satu_sehat_mapping_kptl_tarif_kamar=false,checklist_kriteria_keluar_isolasi=false,satu_sehat_tanda_tangan_elektronik=false,satu_sehat_kirim_composition=false,
+-            ringkasan_hutang_vendor_inventaris=false,ringkasan_beban_hutang_lain=false,set_resep_per_cara_bayar=false,skrining_tolac=false,admisi_skoring_tolac=false,
++            ringkasan_hutang_vendor_inventaris=false,ringkasan_beban_hutang_lain=false,set_resep_per_cara_bayar=false,set_batas_resep=false,skrining_tolac=false,admisi_skoring_tolac=false,
+             monitoring_tolac=false,hasil_persalinan_tolac=false,laporan_reaksi_transfusi=false,penilaian_grace_scor=false,penilaian_bishop_scor=false,profil_ringkas_rawat_jalan=false,
+             hasil_usg_testis=false,hasil_usg_kepala=false,hasil_usg_mammae=false,hasil_spirometri=false,surat_pernyataan_bersedia_dirujuk=false,surat_kesediaan_menunggu_igd=false,
+             penilaian_awal_medis_gigi_mulut=false,laporan_meso=false,pcra_icra_kelas_kewaspadaan=false,pcra_icra_matriks_kelas_kewaspadaan=false,pcra_icra_pengkajian_risiko_infeksi=false,
+@@ -1511,6 +1511,7 @@ public final class akses {
+                         akses.ringkasan_hutang_vendor_inventaris=true;
+                         akses.ringkasan_beban_hutang_lain=true;
+                         akses.set_resep_per_cara_bayar=true;
++                        akses.set_batas_resep=true;
+                         akses.skrining_tolac=true;
+                         akses.admisi_skoring_tolac=true;
+                         akses.monitoring_tolac=true;
+@@ -2775,6 +2776,13 @@ public final class akses {
+                         akses.ringkasan_hutang_vendor_inventaris=rs2.getBoolean("ringkasan_hutang_vendor_inventaris");
+                         akses.ringkasan_beban_hutang_lain=rs2.getBoolean("ringkasan_beban_hutang_lain");
+                         akses.set_resep_per_cara_bayar=rs2.getBoolean("set_resep_per_cara_bayar");
++                        // dibaca terpisah agar aplikasi tetap bisa login bila kolomnya belum dibuat
++                        try {
++                            akses.set_batas_resep=rs2.getBoolean("set_batas_resep");
++                        } catch (Exception e) {
++                            akses.set_batas_resep=false;
++                            System.out.println("Notif Hak Akses : kolom set_batas_resep belum ada di tabel user, jalankan upgrade_peringatan_batas_resep.sql");
++                        }
+                         akses.skrining_tolac=rs2.getBoolean("skrining_tolac");
+                         akses.admisi_skoring_tolac=rs2.getBoolean("admisi_skoring_tolac");
+                         akses.monitoring_tolac=rs2.getBoolean("monitoring_tolac");
+@@ -4061,6 +4069,7 @@ public final class akses {
+         akses.ringkasan_hutang_vendor_inventaris=false;
+         akses.ringkasan_beban_hutang_lain=false;
+         akses.set_resep_per_cara_bayar=false;
++        akses.set_batas_resep=false;
+         akses.skrining_tolac=false;
+         akses.admisi_skoring_tolac=false;
+         akses.monitoring_tolac=false;
+@@ -5364,6 +5373,7 @@ public final class akses {
+     public static boolean getringkasan_hutang_vendor_inventaris(){return akses.ringkasan_hutang_vendor_inventaris;}
+     public static boolean getringkasan_beban_hutang_lain(){return akses.ringkasan_beban_hutang_lain;}
+     public static boolean getset_resep_per_cara_bayar(){return akses.set_resep_per_cara_bayar;}
++    public static boolean getset_batas_resep(){return akses.set_batas_resep;}
+     public static boolean getskrining_tolac(){return akses.skrining_tolac;}
+     public static boolean getadmisi_skoring_tolac(){return akses.admisi_skoring_tolac;}
+     public static boolean getmonitoring_tolac(){return akses.monitoring_tolac;}
+diff --git a/src/fungsi/batasresep.java b/src/fungsi/batasresep.java
+new file mode 100644
+index 000000000..36e24ab10
+--- /dev/null
++++ b/src/fungsi/batasresep.java
+@@ -0,0 +1,404 @@
++package fungsi;
++
++import java.sql.Connection;
++import java.sql.PreparedStatement;
++import java.sql.ResultSet;
++import java.util.ArrayList;
++import java.util.HashMap;
++import java.util.List;
++import java.util.Map;
++
++/**
++ * Peringatan batas peresepan obat.
++ *
++ * Aturan disimpan di tabel set_batas_resep (lihat upgrade_peringatan_batas_resep.sql)
++ * dan dipakai oleh form peresepan dokter untuk memberi peringatan bila jumlah obat
++ * yang diresepkan untuk seorang pasien mendekati / melebihi batas pada periode
++ * tertentu (HARI / MINGGU / BULAN / TAHUN).
++ *
++ * Pemakaian:
++ *   batasresep.Hasil h = batasresep.cek(noRkmMedis, kodeBrng, jmlResep, noResepDikecualikan);
++ *   if (h.adaAturan && h.melebihi) { ... }
++ *
++ * Semua method aman dipanggil walau tabel set_batas_resep belum ada: aturan
++ * dianggap kosong sehingga peresepan tetap berjalan seperti biasa.
++ *
++ * @author penyesuaian lokal SIMRS
++ */
++public class batasresep {
++    private static final Connection koneksi = koneksiDB.condb();
++    private static final Map<String, List<Aturan>> aturanPerObat = new HashMap<String, List<Aturan>>();
++    private static boolean sudahMuat = false;
++
++    /** Satu baris aturan batas untuk satu obat. */
++    public static class Aturan {
++        public String kodeBrng = "";
++        public String periode = "BULAN";
++        public String tindakan = "PERINGATAN";
++        public double jmlMaks = 0;
++        public double persenPeringatan = 80;
++        public String keterangan = "";
++    }
++
++    /** Satu periode yang terpicu pada pemeriksaan. */
++    public static class Baris {
++        public String periode = "";
++        public String keterangan = "";
++        public double jmlMaks = 0;
++        public double jmlTerpakai = 0;
++        public double jmlDiresepkan = 0;
++        public double persen = 0;
++        public boolean melebihi = false;
++        public boolean blokir = false;
++    }
++
++    /** Hasil pemeriksaan satu obat. */
++    public static class Hasil {
++        public boolean adaAturan = false;
++        public boolean adaPeringatan = false;
++        public boolean mendekati = false;
++        public boolean melebihi = false;
++        public boolean blokir = false;
++        public String kodeBrng = "";
++        public String periode = "";
++        public String keterangan = "";
++        public double jmlMaks = 0;
++        public double jmlTerpakai = 0;
++        public double jmlDiresepkan = 0;
++        public double persen = 0;
++        public final List<Baris> daftar = new ArrayList<Baris>();
++
++        /** true bila ada periode yang terlampaui dan pengaturannya memakai tindakan BLOKIR. */
++        public boolean adaBlokir() {
++            for (Baris b : daftar) {
++                if (b.melebihi && b.blokir) {
++                    return true;
++                }
++            }
++            return false;
++        }
++    }
++
++    /** Paksa muat ulang aturan (dipanggil setelah pengaturan batas diubah). */
++    public static synchronized void muatUlang() {
++        sudahMuat = false;
++        aturanPerObat.clear();
++        muat();
++    }
++
++    private static synchronized void muat() {
++        if (sudahMuat) {
++            return;
++        }
++        sudahMuat = true;
++        aturanPerObat.clear();
++        PreparedStatement ps = null;
++        ResultSet rs = null;
++        try {
++            ps = koneksi.prepareStatement(
++                    "select set_batas_resep.kode_brng, set_batas_resep.periode, set_batas_resep.jml_maks, "
++                    + "set_batas_resep.persen_peringatan, set_batas_resep.tindakan, ifnull(set_batas_resep.keterangan,'') as keterangan "
++                    + "from set_batas_resep where set_batas_resep.aktif='Ya' order by set_batas_resep.kode_brng,set_batas_resep.periode");
++            rs = ps.executeQuery();
++            while (rs.next()) {
++                Aturan a = new Aturan();
++                a.kodeBrng = rs.getString("kode_brng");
++                a.periode = rs.getString("periode");
++                a.jmlMaks = rs.getDouble("jml_maks");
++                a.persenPeringatan = rs.getDouble("persen_peringatan");
++                a.tindakan = rs.getString("tindakan");
++                a.keterangan = rs.getString("keterangan");
++                if (a.jmlMaks <= 0) {
++                    continue;
++                }
++                if (!aturanPerObat.containsKey(a.kodeBrng)) {
++                    aturanPerObat.put(a.kodeBrng, new ArrayList<Aturan>());
++                }
++                aturanPerObat.get(a.kodeBrng).add(a);
++            }
++        } catch (Exception e) {
++            // Tabel belum dibuat / database bermasalah: jangan pernah menghalangi peresepan.
++            System.out.println("Notif Batas Resep : " + e);
++            aturanPerObat.clear();
++        } finally {
++            try {
++                if (rs != null) {
++                    rs.close();
++                }
++            } catch (Exception e) {
++            }
++            try {
++                if (ps != null) {
++                    ps.close();
++                }
++            } catch (Exception e) {
++            }
++        }
++    }
++
++    /** Daftar aturan aktif untuk satu obat (kosong bila tidak dibatasi). */
++    public static List<Aturan> getAturan(String kodeBrng) {
++        muat();
++        List<Aturan> daftar = aturanPerObat.get(kodeBrng == null ? "" : kodeBrng.trim());
++        if (daftar == null) {
++            daftar = new ArrayList<Aturan>();
++        }
++        return daftar;
++    }
++
++    public static boolean adaAturan(String kodeBrng) {
++        return !getAturan(kodeBrng).isEmpty();
++    }
++
++    /**
++     * Periksa satu obat untuk satu pasien.
++     *
++     * @param noRkmMedis nomor rekam medis pasien (bukan no_rawat)
++     * @param kodeBrng   kode barang obat
++     * @param jmlResep   jumlah yang akan diresepkan, dalam satuan resep_dokter.jml
++     * @param noResepDikecualikan nomor resep yang sedang diedit (agar tidak dihitung dua kali); boleh ""
++     * @return hasil pemeriksaan; gunakan field adaAturan/mendekati/melebihi
++     */
++    public static Hasil cek(String noRkmMedis, String kodeBrng, double jmlResep, String noResepDikecualikan) {
++        Hasil hasil = new Hasil();
++        hasil.kodeBrng = kodeBrng == null ? "" : kodeBrng.trim();
++        hasil.jmlDiresepkan = jmlResep;
++        List<Aturan> daftar = getAturan(hasil.kodeBrng);
++        hasil.adaAturan = !daftar.isEmpty();
++        if (daftar.isEmpty() || noRkmMedis == null || noRkmMedis.trim().equals("")) {
++            return hasil;
++        }
++        String pengecualian = noResepDikecualikan == null ? "" : noResepDikecualikan.trim();
++
++        for (Aturan a : daftar) {
++            double terpakai = pemakaianPeriode(noRkmMedis.trim(), hasil.kodeBrng, a.periode, pengecualian);
++            double total = terpakai + jmlResep;
++            double persen = a.jmlMaks > 0 ? (total / a.jmlMaks) * 100 : 0;
++            boolean lebih = total > a.jmlMaks;
++            if (!lebih && persen < a.persenPeringatan) {
++                // periode ini masih jauh dari batas, tidak perlu dilaporkan
++                continue;
++            }
++            Baris b = new Baris();
++            b.periode = a.periode;
++            b.keterangan = a.keterangan;
++            b.jmlMaks = a.jmlMaks;
++            b.jmlTerpakai = terpakai;
++            b.jmlDiresepkan = jmlResep;
++            b.persen = persen;
++            b.melebihi = lebih;
++            b.blokir = "BLOKIR".equalsIgnoreCase(a.tindakan);
++            hasil.daftar.add(b);
++            hasil.adaPeringatan = true;
++
++            // Simpan periode terberat: yang melebihi selalu menang,
++            // sesama melebihi / sesama mendekati dipilih persen terbesar.
++            boolean ganti = hasil.periode.equals("")
++                    || (lebih && !hasil.melebihi)
++                    || (lebih == hasil.melebihi && persen > hasil.persen);
++            if (ganti) {
++                hasil.periode = b.periode;
++                hasil.jmlMaks = b.jmlMaks;
++                hasil.jmlTerpakai = b.jmlTerpakai;
++                hasil.persen = b.persen;
++                hasil.keterangan = b.keterangan;
++                hasil.melebihi = b.melebihi;
++                hasil.blokir = b.blokir;
++                hasil.mendekati = !b.melebihi;
++            }
++        }
++        return hasil;
++    }
++
++    /**
++     * Total pemakaian obat oleh pasien pada periode berjalan (sebelum resep ini),
++     * dihitung dari resep dokter biasa + kandungan racikan.
++     */
++    public static double pemakaianPeriode(String noRkmMedis, String kodeBrng, String periode, String noResepDikecualikan) {
++        double total = 0;
++        PreparedStatement ps = null;
++        ResultSet rs = null;
++        try {
++            ps = koneksi.prepareStatement(
++                    "select coalesce(sum(x.jml),0) as total from ("
++                    + "select resep_dokter.jml as jml from resep_dokter "
++                    + "inner join resep_obat on resep_obat.no_resep=resep_dokter.no_resep "
++                    + "inner join reg_periksa on reg_periksa.no_rawat=resep_obat.no_rawat "
++                    + "where reg_periksa.no_rkm_medis=? and resep_dokter.kode_brng=? "
++                    + "and reg_periksa.stts<>'Batal' and resep_obat.tgl_peresepan between " + tanggalAwal(periode) + " and curdate() "
++                    + "and resep_dokter.no_resep<>? "
++                    + "union all "
++                    + "select (resep_dokter_racikan_detail.jml*resep_dokter_racikan.jml_dr) as jml "
++                    + "from resep_dokter_racikan_detail "
++                    + "inner join resep_dokter_racikan on resep_dokter_racikan.no_resep=resep_dokter_racikan_detail.no_resep "
++                    + "and resep_dokter_racikan.no_racik=resep_dokter_racikan_detail.no_racik "
++                    + "inner join resep_obat on resep_obat.no_resep=resep_dokter_racikan_detail.no_resep "
++                    + "inner join reg_periksa on reg_periksa.no_rawat=resep_obat.no_rawat "
++                    + "where reg_periksa.no_rkm_medis=? and resep_dokter_racikan_detail.kode_brng=? "
++                    + "and reg_periksa.stts<>'Batal' and resep_obat.tgl_peresepan between " + tanggalAwal(periode) + " and curdate() "
++                    + "and resep_dokter_racikan_detail.no_resep<>?"
++                    + ") x");
++            ps.setString(1, noRkmMedis);
++            ps.setString(2, kodeBrng);
++            ps.setString(3, noResepDikecualikan);
++            ps.setString(4, noRkmMedis);
++            ps.setString(5, kodeBrng);
++            ps.setString(6, noResepDikecualikan);
++            rs = ps.executeQuery();
++            if (rs.next()) {
++                total = rs.getDouble("total");
++            }
++        } catch (Exception e) {
++            System.out.println("Notif Batas Resep (pemakaian) : " + e);
++            total = 0;
++        } finally {
++            try {
++                if (rs != null) {
++                    rs.close();
++                }
++            } catch (Exception e) {
++            }
++            try {
++                if (ps != null) {
++                    ps.close();
++                }
++            } catch (Exception e) {
++            }
++        }
++        return total;
++    }
++
++    /** Awal periode dalam bentuk ekspresi SQL (aman, bukan input pengguna). */
++    private static String tanggalAwal(String periode) {
++        if ("HARI".equalsIgnoreCase(periode)) {
++            return "curdate()";
++        } else if ("MINGGU".equalsIgnoreCase(periode)) {
++            return "date_sub(curdate(),interval 6 day)";
++        } else if ("TAHUN".equalsIgnoreCase(periode)) {
++            return "makedate(year(curdate()),1)";
++        }
++        return "date_format(curdate(),'%Y-%m-01')";
++    }
++
++    /** Label periode untuk ditampilkan ke pengguna. */
++    public static String labelPeriode(String periode) {
++        if ("HARI".equalsIgnoreCase(periode)) {
++            return "hari ini";
++        } else if ("MINGGU".equalsIgnoreCase(periode)) {
++            return "7 hari terakhir";
++        } else if ("TAHUN".equalsIgnoreCase(periode)) {
++            return "tahun ini";
++        }
++        return "bulan ini";
++    }
++
++    /** Label periode dari sisi batas, mis. "per hari". */
++    public static String labelPeriodeBatas(String periode) {
++        if ("HARI".equalsIgnoreCase(periode)) {
++            return "per hari";
++        } else if ("MINGGU".equalsIgnoreCase(periode)) {
++            return "per minggu (7 hari)";
++        } else if ("TAHUN".equalsIgnoreCase(periode)) {
++            return "per tahun";
++        }
++        return "per bulan";
++    }
++
++    /**
++     * Kalimat peringatan siap tampil, memakai bahasa yang mudah dipahami dokter
++     * (tanpa istilah teknis/tanda kurung siku).
++     */
++    public static String pesan(Hasil h, String namaBrng, String satuan) {
++        String sat = (satuan == null || satuan.trim().equals("")) ? "" : " " + satuan.trim();
++        StringBuilder sb = new StringBuilder();
++
++        sb.append(namaBrng).append("\n");
++        sb.append("------------------------------------------------------------------\n");
++        if (h.melebihi) {
++            sb.append("Jumlah yang Anda resepkan MELEBIHI batas yang ditetapkan farmasi.\n\n");
++        } else {
++            sb.append("Jumlah yang Anda resepkan sudah MENDEKATI batas yang ditetapkan farmasi.\n\n");
++        }
++
++        sb.append("Resep Anda sekarang : ").append(batasAngka(h.jmlDiresepkan)).append(sat).append("\n\n");
++
++        for (Baris b : h.daftar) {
++            sb.append("Batas maksimal ").append(labelPeriodeBatas(b.periode)).append(" : ")
++              .append(batasAngka(b.jmlMaks)).append(sat).append("\n");
++            sb.append("Sudah diresepkan ").append(labelPeriode(b.periode)).append(" : ")
++              .append(batasAngka(b.jmlTerpakai)).append(sat).append("\n");
++            sb.append("Bila resep ini disimpan, total menjadi ")
++              .append(batasAngka(b.jmlTerpakai + b.jmlDiresepkan)).append(sat)
++              .append(", yaitu ").append(Math.round(b.persen)).append("% dari batas ")
++              .append(labelPeriodeBatas(b.periode)).append(".");
++            if (b.melebihi && b.blokir) {
++                sb.append(" PADA BATAS INI RESEP TIDAK BOLEH DISIMPAN.");
++            }
++            sb.append("\n\n");
++        }
++
++        if (h.keterangan != null && !h.keterangan.trim().equals("")) {
++            sb.append("Dasar aturan dari farmasi: ").append(h.keterangan.trim()).append("\n\n");
++        }
++
++        if (h.adaBlokir()) {
++            sb.append("Apa yang bisa dilakukan:\n")
++              .append("- Kurangi jumlah obat, atau\n")
++              .append("- ganti dengan obat lain, atau\n")
++              .append("- hubungi farmasi / DPJP bila pasien memang memerlukan dosis ini.\n\n")
++              .append("Resep ini belum bisa disimpan sampai jumlahnya disesuaikan.");
++        } else if (h.melebihi) {
++            sb.append("Saran: kurangi jumlahnya atau ganti obat lain. Bila pasien memang memerlukan dosis ini, ")
++              .append("resep boleh dilanjutkan, tetapi tuliskan alasannya pada kolom keterangan/aturan pakai.");
++        } else {
++            sb.append("Saran: periksa kembali kebutuhan obat pasien sebelum resep disimpan.");
++        }
++        return sb.toString();
++    }
++
++    private static String batasAngka(double angka) {
++        if (angka == Math.floor(angka)) {
++            return String.valueOf((long) angka);
++        }
++        return String.valueOf(angka);
++    }
++
++    /** Simpan jejak audit peringatan. Kegagalan pencatatan tidak menghentikan peresepan. */
++    public static void catat(String noResep, String noRawat, String noRkmMedis, Hasil h,
++            String namaBrng, String keputusan, String user, String keterangan) {
++        if (h == null || !h.adaAturan) {
++            return;
++        }
++        PreparedStatement ps = null;
++        try {
++            ps = koneksi.prepareStatement(
++                    "insert into log_batas_resep (waktu,no_resep,no_rawat,no_rkm_medis,kode_brng,nama_brng,periode,"
++                    + "jml_terpakai,jml_diresepkan,jml_maks,persen,status,keputusan,user,keterangan) "
++                    + "values (now(),?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
++            ps.setString(1, noResep);
++            ps.setString(2, noRawat);
++            ps.setString(3, noRkmMedis);
++            ps.setString(4, h.kodeBrng);
++            ps.setString(5, namaBrng);
++            ps.setString(6, h.periode);
++            ps.setDouble(7, h.jmlTerpakai);
++            ps.setDouble(8, h.jmlDiresepkan);
++            ps.setDouble(9, h.jmlMaks);
++            ps.setDouble(10, h.persen);
++            ps.setString(11, h.melebihi ? "MELEBIHI" : "MENDEKATI");
++            ps.setString(12, keputusan);
++            ps.setString(13, user);
++            ps.setString(14, keterangan);
++            ps.executeUpdate();
++        } catch (Exception e) {
++            System.out.println("Notif Batas Resep (log) : " + e);
++        } finally {
++            try {
++                if (ps != null) {
++                    ps.close();
++                }
++            } catch (Exception e) {
++            }
++        }
++    }
++}
+diff --git a/src/inventory/DlgPeresepanDokter.java b/src/inventory/DlgPeresepanDokter.java
+index cb01bd13b..20a49ac4b 100755
+--- a/src/inventory/DlgPeresepanDokter.java
++++ b/src/inventory/DlgPeresepanDokter.java
+@@ -17,6 +17,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
+ import fungsi.WarnaTable2;
+ import fungsi.batasInput;
+ import fungsi.koneksiDB;
++import fungsi.batasresep;
+ import fungsi.sekuel;
+ import fungsi.validasi;
+ import fungsi.akses;
+@@ -72,6 +73,8 @@ public final class DlgPeresepanDokter extends javax.swing.JDialog {
+     private double y=0,kenaikan=0,ttl=0,ppnobat=0,jumlahracik=0,persenracik=0,kapasitasracik=0,MAKSIMALNOMINALRESEPRAJAL=0;
+     private int i=0,z=0,row2=0,r=0;
+     private boolean ubah=false,copy=false,sukses=true,pesanaktif=true;
++    private String noRkmMedis="";
++    private final java.util.Set<String> batasSudahDiperingatkan=new java.util.HashSet<String>();
+     private WarnaTable2 warna=new WarnaTable2();
+     private WarnaTable2 warna2=new WarnaTable2();
+     private WarnaTable2 warna3=new WarnaTable2();
+@@ -1038,6 +1041,8 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
+         }else if(ttl<=0){
+             JOptionPane.showMessageDialog(null,"Maaf, silahkan masukkan terlebih dahulu obat yang mau diberikan...!!!");
+             TCari.requestFocus();
++        }else if(!validasiBatasResep()){
++            TCari.requestFocus();
+         }else{
+             int reply = JOptionPane.showConfirmDialog(rootPane,"Eeiiiiiits, udah bener belum data yang mau disimpan..??","Konfirmasi",JOptionPane.YES_NO_OPTION);
+             if (reply == JOptionPane.YES_OPTION) {                 
+@@ -2146,6 +2151,8 @@ private void ppBersihkanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-F
+     
+     public void setNoRm(String norwt,Date tanggal, String jam,String menit,String detik,String KodeDokter,String NamaDokter,String status) {        
+         TNoRw.setText(norwt);
++        noRkmMedis=Sequel.cariIsi("select reg_periksa.no_rkm_medis from reg_periksa where reg_periksa.no_rawat=?",norwt);
++        batasSudahDiperingatkan.clear();
+         Sequel.cariIsi("select concat(pasien.no_rkm_medis,' ',pasien.nm_pasien,' (',pasien.umur,')') from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis where no_rawat=? ",TPasien,TNoRw.getText());
+         
+         DTPBeri.setDate(tanggal);
+@@ -2164,6 +2171,8 @@ private void ppBersihkanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-F
+     
+     public void setNoRm(String norwt,String KodeDokter,String NamaDokter,String Pasien,String kodepj,String status) {        
+         TNoRw.setText(norwt);
++        noRkmMedis=Sequel.cariIsi("select reg_periksa.no_rkm_medis from reg_periksa where reg_periksa.no_rawat=?",norwt);
++        batasSudahDiperingatkan.clear();
+         TPasien.setText(Pasien);
+         KdDokter.setText(KodeDokter);
+         NmDokter.setText(NamaDokter);
+@@ -2177,6 +2186,8 @@ private void ppBersihkanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-F
+     
+     public void setNoRm(String norwt,Date tanggal,String status) {        
+         TNoRw.setText(norwt);
++        noRkmMedis=Sequel.cariIsi("select reg_periksa.no_rkm_medis from reg_periksa where reg_periksa.no_rawat=?",norwt);
++        batasSudahDiperingatkan.clear();
+         Sequel.cariIsi("select concat(pasien.no_rkm_medis,' ',pasien.nm_pasien) from reg_periksa inner join pasien "+
+                     " on reg_periksa.no_rkm_medis=pasien.no_rkm_medis where no_rawat=? ",TPasien,TNoRw.getText());
+         
+@@ -4283,6 +4294,174 @@ private void ppBersihkanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-F
+                 } 
+             }  
+         }               
++        cekBatasResep();
++    }
++
++    /**
++     * Peringatan batas peresepan saat dokter mengisi jumlah obat.
++     * Memakai tabel set_batas_resep (lihat upgrade_peringatan_batas_resep.sql).
++     */
++    private void cekBatasResep() {
++        int baris=tbResep.getSelectedRow();
++        if(baris<0||baris>=tbResep.getRowCount()||noRkmMedis.trim().equals("")){
++            return;
++        }
++        try {
++            String kode=tbResep.getValueAt(baris,3).toString().trim();
++            if(kode.equals("")||batasSudahDiperingatkan.contains(kode)){
++                return;
++            }
++            double jml=jmlTersimpan(tabModeResep,baris);
++            if(jml<=0){
++                return;
++            }
++            batasresep.Hasil hasil=batasresep.cek(noRkmMedis,kode,jml,NoResep.getText().trim());
++            if(!hasil.adaPeringatan){
++                return;
++            }
++            String nama=tbResep.getValueAt(baris,4).toString();
++            String satuan=tbResep.getValueAt(baris,5).toString();
++            batasSudahDiperingatkan.add(kode);
++            JOptionPane.showMessageDialog(rootPane,batasresep.pesan(hasil,nama,satuan),
++                    judulBatasResep(hasil),JOptionPane.WARNING_MESSAGE);
++            batasresep.catat(NoResep.getText().trim(),TNoRw.getText(),noRkmMedis,hasil,nama,
++                    "DILANJUTKAN",akses.getkode(),"peringatan saat pengisian jumlah");
++            if(hasil.adaBlokir()){
++                tbResep.setValueAt("",baris,1);
++            }
++        } catch (Exception e) {
++        }
++    }
++
++    /** Judul jendela peringatan sesuai tingkat pelanggarannya. */
++    private String judulBatasResep(batasresep.Hasil hasil) {
++        if(hasil.adaBlokir()){
++            return "Resep Diblokir - Batas Obat Terlampaui";
++        }else if(hasil.melebihi){
++            return "Peringatan - Melebihi Batas Obat";
++        }
++        return "Perhatian - Mendekati Batas Obat";
++    }
++
++    /** Jumlah pada satu baris tabel resep, dikonversi ke satuan resep_dokter.jml seperti saat simpan. */
++    private double jmlTersimpan(DefaultTableModel model,int baris) {
++        double jml=0;
++        try {
++            jml=Valid.SetAngka(model.getValueAt(baris,1).toString());
++        } catch (Exception e) {
++            return 0;
++        }
++        if(jml<=0){
++            return 0;
++        }
++        try {
++            if(model.getValueAt(baris,0).toString().equals("true")){
++                PreparedStatement psk=koneksi.prepareStatement("select ifnull(databarang.kapasitas,1) from databarang where databarang.kode_brng=?");
++                ResultSet rsk=null;
++                try {
++                    psk.setString(1,model.getValueAt(baris,3).toString());
++                    rsk=psk.executeQuery();
++                    if(rsk.next()&&rsk.getDouble(1)>0){
++                        jml=jml/rsk.getDouble(1);
++                    }
++                } finally {
++                    if(rsk!=null){
++                        rsk.close();
++                    }
++                    psk.close();
++                }
++            }
++        } catch (Exception e) {
++        }
++        return jml;
++    }
++
++    /**
++     * Pemeriksaan terakhir sebelum resep disimpan.
++     * @return false bila ada obat yang wajib diblokir (tindakan BLOKIR pada pengaturan).
++     */
++    private boolean validasiBatasResep() {
++        if(noRkmMedis.trim().equals("")){
++            return true;
++        }
++        java.util.LinkedHashMap<String,Double> total=new java.util.LinkedHashMap<String,Double>();
++        java.util.LinkedHashMap<String,String> namaObat=new java.util.LinkedHashMap<String,String>();
++        java.util.LinkedHashMap<String,String> satuanObat=new java.util.LinkedHashMap<String,String>();
++        try {
++            for(int baris=0;baris<tbResep.getRowCount();baris++){
++                String kode=tbResep.getValueAt(baris,3).toString().trim();
++                if(kode.equals("")||!batasresep.adaAturan(kode)){
++                    continue;
++                }
++                double jml=jmlTersimpan(tabModeResep,baris);
++                if(jml<=0){
++                    continue;
++                }
++                Double lama=total.get(kode);
++                total.put(kode,jml+(lama==null?0:lama));
++                namaObat.put(kode,tbResep.getValueAt(baris,4).toString());
++                satuanObat.put(kode,tbResep.getValueAt(baris,5).toString());
++            }
++            for(int baris=0;baris<tbDetailResepObatRacikan.getRowCount();baris++){
++                String kode=tbDetailResepObatRacikan.getValueAt(baris,1).toString().trim();
++                if(kode.equals("")||!batasresep.adaAturan(kode)){
++                    continue;
++                }
++                double jml=jmlRacikanTersimpan(baris);
++                if(jml<=0){
++                    continue;
++                }
++                Double lama=total.get(kode);
++                total.put(kode,jml+(lama==null?0:lama));
++                namaObat.put(kode,tbDetailResepObatRacikan.getValueAt(baris,2).toString());
++                satuanObat.put(kode,tbDetailResepObatRacikan.getValueAt(baris,3).toString());
++            }
++        } catch (Exception e) {
++            return true;
++        }
++        if(total.isEmpty()){
++            return true;
++        }
++        StringBuilder rincian=new StringBuilder();
++        java.util.ArrayList<String> kodePeriksa=new java.util.ArrayList<String>();
++        java.util.ArrayList<batasresep.Hasil> hasilPeriksa=new java.util.ArrayList<batasresep.Hasil>();
++        boolean adaBlokir=false;
++        for(String kode:total.keySet()){
++            batasresep.Hasil hasil=batasresep.cek(noRkmMedis,kode,total.get(kode),NoResep.getText().trim());
++            if(!hasil.adaPeringatan){
++                continue;
++            }
++            rincian.append(batasresep.pesan(hasil,namaObat.get(kode),satuanObat.get(kode)))
++                   .append("\n------------------------------------------------------------------\n\n");
++            kodePeriksa.add(kode);
++            hasilPeriksa.add(hasil);
++            if(hasil.adaBlokir()){
++                adaBlokir=true;
++            }
++        }
++        if(kodePeriksa.isEmpty()){
++            return true;
++        }
++        String keputusan="DIBATALKAN";
++        boolean lanjut=false;
++        if(adaBlokir){
++            JOptionPane.showMessageDialog(rootPane,rincian.toString(),
++                    "Resep Diblokir - Batas Obat Terlampaui",JOptionPane.ERROR_MESSAGE);
++        }else{
++            Object[] pilihan={"Ya, simpan resep","Tidak, saya perbaiki dulu"};
++            int jawab=JOptionPane.showOptionDialog(rootPane,rincian.toString()+"Apakah resep ini tetap disimpan?",
++                    "Konfirmasi Batas Peresepan Obat",JOptionPane.YES_NO_OPTION,JOptionPane.WARNING_MESSAGE,
++                    null,pilihan,pilihan[1]);
++            lanjut=(jawab==0);
++            if(lanjut){
++                keputusan="DILANJUTKAN";
++            }
++        }
++        for(int n=0;n<kodePeriksa.size();n++){
++            batasresep.catat(NoResep.getText().trim(),TNoRw.getText(),noRkmMedis,hasilPeriksa.get(n),
++                    namaObat.get(kodePeriksa.get(n)),keputusan,akses.getkode(),"pemeriksaan saat menyimpan resep");
++        }
++        return lanjut;
+     }
+     
+     private void getCekStokRacikan() {
+@@ -4299,8 +4478,69 @@ private void ppBersihkanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-F
+                     tbDetailResepObatRacikan.setValueAt(0,tbDetailResepObatRacikan.getSelectedRow(),13);
+                 }
+             }
++            cekBatasResepRacikan();
+         }               
+     }
++
++    /** Peringatan batas peresepan untuk kandungan obat racikan. */
++    private void cekBatasResepRacikan() {
++        int baris=tbDetailResepObatRacikan.getSelectedRow();
++        if(baris<0||baris>=tbDetailResepObatRacikan.getRowCount()||noRkmMedis.trim().equals("")){
++            return;
++        }
++        try {
++            String kode=tbDetailResepObatRacikan.getValueAt(baris,1).toString().trim();
++            if(kode.equals("")||batasSudahDiperingatkan.contains(kode)){
++                return;
++            }
++            double jml=jmlRacikanTersimpan(baris);
++            if(jml<=0){
++                return;
++            }
++            batasresep.Hasil hasil=batasresep.cek(noRkmMedis,kode,jml,NoResep.getText().trim());
++            if(!hasil.adaPeringatan){
++                return;
++            }
++            String nama=tbDetailResepObatRacikan.getValueAt(baris,2).toString();
++            String satuan=tbDetailResepObatRacikan.getValueAt(baris,3).toString();
++            batasSudahDiperingatkan.add(kode);
++            JOptionPane.showMessageDialog(rootPane,batasresep.pesan(hasil,nama,satuan),
++                    judulBatasResep(hasil),JOptionPane.WARNING_MESSAGE);
++            batasresep.catat(NoResep.getText().trim(),TNoRw.getText(),noRkmMedis,hasil,nama,
++                    "DILANJUTKAN",akses.getkode(),"peringatan saat pengisian racikan");
++            if(hasil.adaBlokir()){
++                tbDetailResepObatRacikan.setValueAt(0,baris,13);
++            }
++        } catch (Exception e) {
++        }
++    }
++
++    /** Jumlah kandungan obat pada satu baris racikan, dikali jumlah racikan yang dibuat. */
++    private double jmlRacikanTersimpan(int baris) {
++        double jml=0;
++        try {
++            jml=Valid.SetAngka(tbDetailResepObatRacikan.getValueAt(baris,13).toString());
++        } catch (Exception e) {
++            return 0;
++        }
++        if(jml<=0){
++            return 0;
++        }
++        try {
++            String no=tbDetailResepObatRacikan.getValueAt(baris,0).toString().trim();
++            for(int r2=0;r2<tbObatResepRacikan.getRowCount();r2++){
++                if(tbObatResepRacikan.getValueAt(r2,0).toString().trim().equals(no)){
++                    double jmlRacik=Valid.SetAngka(tbObatResepRacikan.getValueAt(r2,4).toString());
++                    if(jmlRacik>0){
++                        jml=jml*jmlRacik;
++                    }
++                    break;
++                }
++            }
++        } catch (Exception e) {
++        }
++        return jml;
++    }
+     
+     public void pilihIterasi(String pilihaniterasi) {
+         pilihiterasi=pilihaniterasi;
+diff --git a/src/setting/DlgSalinHakAkses.java b/src/setting/DlgSalinHakAkses.java
+index ca92068d5..ed2c1f3e5 100644
+--- a/src/setting/DlgSalinHakAkses.java
++++ b/src/setting/DlgSalinHakAkses.java
+@@ -347,7 +347,17 @@ public class DlgSalinHakAkses extends JDialog {
+         "satu_sehat_mapping_kptl_tindakan_operasi,satu_sehat_mapping_kptl_tarif_kamar,checklist_kriteria_keluar_isolasi,"+
+         "satu_sehat_tanda_tangan_elektronik,satu_sehat_kirim_composition,ringkasan_hutang_vendor_inventaris,"+
+         "ringkasan_beban_hutang_lain,set_resep_per_cara_bayar,skrining_tolac,admisi_skoring_tolac,monitoring_tolac,"+
+-        "hasil_persalinan_tolac,laporan_reaksi_transfusi,penilaian_grace_scor"
++        "hasil_persalinan_tolac,laporan_reaksi_transfusi,penilaian_grace_scor,"+
++        "penilaian_bishop_scor,profil_ringkas_rawat_jalan,hasil_usg_testis,hasil_usg_kepala,"+
++        "hasil_usg_mammae,hasil_spirometri,surat_pernyataan_bersedia_dirujuk,surat_kesediaan_menunggu_igd,"+
++        "penilaian_awal_medis_gigi_mulut,laporan_meso,pcra_icra_kelas_kewaspadaan,pcra_icra_matriks_kelas_kewaspadaan,"+
++        "pcra_icra_pengkajian_risiko_infeksi,pcra_icra_item_monitoring_infeksi,pcra_icra_monitoring_infeksi,pcra_icra_item_evaluasi,"+
++        "pcra_icra_evaluasi_akhir,pcra_icra_item_monitoring_konstruksi,pcra_icra_monitoring_konstruksi,pcra_icra_item_evaluasi_konstruksi,"+
++        "pcra_icra_evaluasi_konstruksi,pcra_icra_rekap_status_proyek,pcra_icra_jadwal_monitoring_konstruksi,pcra_icra_jadwal_monitoring_infeksi,"+
++        "pcra_icra_pengingat_monitoring_konstruksi,pcra_icra_pengingat_monitoring_infeksi,pcra_icra_analisis_temuan_konstruksi,pcra_icra_analisis_temuan_infeksi,"+
++        "pcra_icra_rekap_kinerja_kontraktor,pcra_icra_rekap_kepatuhan_konstruksi,pcra_icra_rekap_kepatuhan_infeksi,rekap_kepatuhan_kebersihan_tangan,"+
++        "skp_rekap_kepatuhan_petugas,rekap_kepatuhan_bundle_hais,"+
++        "set_batas_resep"
+         ).split(",");
+ 
+     static final String SAMA = "Sama";
+diff --git a/src/setting/DlgSetBatasResep.java b/src/setting/DlgSetBatasResep.java
+new file mode 100644
+index 000000000..e2336eb13
+--- /dev/null
++++ b/src/setting/DlgSetBatasResep.java
+@@ -0,0 +1,392 @@
++package setting;
++
++import fungsi.WarnaTable;
++import fungsi.akses;
++import fungsi.batasInput;
++import fungsi.batasresep;
++import fungsi.koneksiDB;
++import fungsi.validasi;
++import inventory.DlgBarang;
++import java.awt.BorderLayout;
++import java.awt.Dimension;
++import java.awt.FlowLayout;
++import java.awt.GridBagConstraints;
++import java.awt.GridBagLayout;
++import java.awt.Insets;
++import java.awt.event.ActionEvent;
++import java.awt.event.MouseAdapter;
++import java.awt.event.MouseEvent;
++import java.awt.event.WindowAdapter;
++import java.awt.event.WindowEvent;
++import java.sql.Connection;
++import java.sql.PreparedStatement;
++import java.sql.ResultSet;
++import javax.swing.BorderFactory;
++import javax.swing.JButton;
++import javax.swing.JComboBox;
++import javax.swing.JLabel;
++import javax.swing.JOptionPane;
++import javax.swing.JPanel;
++import javax.swing.JScrollPane;
++import javax.swing.JTextField;
++import javax.swing.WindowConstants;
++import javax.swing.table.DefaultTableModel;
++import javax.swing.table.TableColumn;
++import widget.Table;
++
++/**
++ * Pengaturan batas peresepan obat.
++ *
++ * Satu baris = satu aturan: kode barang + periode (HARI/MINGGU/BULAN/TAHUN) +
++ * jumlah maksimal + ambang peringatan + tindakan (PERINGATAN/BLOKIR).
++ * Satu obat boleh punya beberapa baris (mis. HARI 8 tablet dan BULAN 60 tablet).
++ *
++ * Data disimpan di tabel set_batas_resep
++ * (lihat upgrade_peringatan_batas_resep.sql).
++ *
++ * Form ini sengaja dibuat tanpa file .form agar tidak mengganggu desain NetBeans.
++ */
++public class DlgSetBatasResep extends javax.swing.JDialog {
++
++    private final DefaultTableModel tabMode;
++    private final validasi Valid = new validasi();
++    private final Connection koneksi = koneksiDB.condb();
++    private final WarnaTable warna = new WarnaTable();
++
++    private Table tbAturan;
++    private JTextField TCari;
++    private JTextField KodeBarang, NamaBarang, JmlMaks, Persen, Keterangan;
++    private JComboBox<String> CmbPeriode, CmbTindakan, CmbAktif;
++    private JButton BtnBarang, BtnSimpan, BtnHapus, BtnBersih, BtnKeluar, BtnAll;
++
++    public DlgSetBatasResep(java.awt.Frame parent, boolean modal) {
++        super(parent, modal);
++        this.setTitle("::[ Pengaturan Batas Peresepan Obat ]::");
++        tabMode = new DefaultTableModel(null, new Object[]{
++            "Kode Barang", "Nama Barang", "Periode", "Maks", "Ambang(%)", "Tindakan", "Keterangan", "Aktif"
++        }) {
++            @Override
++            public boolean isCellEditable(int rowIndex, int colIndex) {
++                return false;
++            }
++        };
++        initComponents();
++        setSize(1000, 620);
++        setLocationRelativeTo(null);
++        tampil("");
++    }
++
++    private void initComponents() {
++        JPanel panelUtama = new JPanel(new BorderLayout(4, 4));
++        panelUtama.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
++
++        // ---------- atas: pencarian ----------
++        JPanel panelCari = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 3));
++        panelCari.add(new JLabel("Cari Obat :"));
++        TCari = new JTextField(30);
++        TCari.addKeyListener(new java.awt.event.KeyAdapter() {
++            @Override
++            public void keyReleased(java.awt.event.KeyEvent evt) {
++                tampil(TCari.getText().trim());
++            }
++        });
++        panelCari.add(TCari);
++        BtnAll = new JButton("Tampilkan Semua");
++        BtnAll.addActionListener((ActionEvent e) -> {
++            TCari.setText("");
++            tampil("");
++        });
++        panelCari.add(BtnAll);
++        panelUtama.add(panelCari, BorderLayout.NORTH);
++
++        // ---------- tengah: tabel ----------
++        tbAturan = new Table();
++        tbAturan.setModel(tabMode);
++        tbAturan.setAutoResizeMode(javax.swing.JTable.AUTO_RESIZE_OFF);
++        int[] lebar = {110, 260, 90, 70, 85, 110, 240, 60};
++        for (int k = 0; k < lebar.length; k++) {
++            TableColumn kolom = tbAturan.getColumnModel().getColumn(k);
++            kolom.setPreferredWidth(lebar[k]);
++        }
++        tbAturan.setDefaultRenderer(Object.class, warna);
++        tbAturan.addMouseListener(new MouseAdapter() {
++            @Override
++            public void mouseClicked(MouseEvent e) {
++                if (tbAturan.getSelectedRow() != -1) {
++                    isiField(tbAturan.getSelectedRow());
++                }
++            }
++        });
++        JScrollPane scroll = new JScrollPane(tbAturan);
++        scroll.setBorder(BorderFactory.createLineBorder(new java.awt.Color(200, 200, 200)));
++        panelUtama.add(scroll, BorderLayout.CENTER);
++
++        // ---------- kanan: form input ----------
++        JPanel panelIsi = new JPanel(new GridBagLayout());
++        panelIsi.setBorder(BorderFactory.createTitledBorder("Aturan Batas"));
++        panelIsi.setPreferredSize(new Dimension(330, 420));
++        GridBagConstraints g = new GridBagConstraints();
++        g.insets = new Insets(3, 3, 3, 3);
++        g.anchor = GridBagConstraints.WEST;
++        g.fill = GridBagConstraints.HORIZONTAL;
++
++        KodeBarang = new JTextField(12);
++        KodeBarang.setEditable(false);
++        NamaBarang = new JTextField(18);
++        NamaBarang.setEditable(false);
++        BtnBarang = new JButton("Pilih Obat");
++        BtnBarang.addActionListener((ActionEvent e) -> pilihBarang());
++        JPanel panelObat = new JPanel(new BorderLayout(3, 0));
++        panelObat.add(KodeBarang, BorderLayout.WEST);
++        panelObat.add(BtnBarang, BorderLayout.EAST);
++
++        CmbPeriode = new JComboBox<>(new String[]{"HARI", "MINGGU", "BULAN", "TAHUN"});
++        CmbPeriode.setSelectedItem("BULAN");
++        JmlMaks = new JTextField(8);
++        JmlMaks.setDocument(new batasInput((byte)10).getOnlyAngka(JmlMaks));
++        Persen = new JTextField(5);
++        Persen.setDocument(new batasInput((byte)3).getOnlyAngka(Persen));
++        Persen.setText("80");
++        CmbTindakan = new JComboBox<>(new String[]{"PERINGATAN", "BLOKIR"});
++        Keterangan = new JTextField(20);
++        Keterangan.setDocument(new batasInput((byte)150).getKata(Keterangan));
++        CmbAktif = new JComboBox<>(new String[]{"Ya", "Tidak"});
++
++        int baris = 0;
++        baris = tambahBaris(panelIsi, g, baris, "Kode Obat", panelObat);
++        baris = tambahBaris(panelIsi, g, baris, "Nama Obat", NamaBarang);
++        baris = tambahBaris(panelIsi, g, baris, "Periode", CmbPeriode);
++        baris = tambahBaris(panelIsi, g, baris, "Jumlah Maks", JmlMaks);
++        baris = tambahBaris(panelIsi, g, baris, "Ambang (%)", Persen);
++        baris = tambahBaris(panelIsi, g, baris, "Tindakan", CmbTindakan);
++        baris = tambahBaris(panelIsi, g, baris, "Keterangan", Keterangan);
++        baris = tambahBaris(panelIsi, g, baris, "Aktif", CmbAktif);
++
++        JLabel info = new JLabel("<html><body style='width:290px'>"
++                + "Peringatan muncul bila total pemakaian pasien pada periode berjalan "
++                + "mencapai ambang di atas, dan BLOKIR mencegah resep disimpan bila batas terlampaui."
++                + "</body></html>");
++        g.gridx = 0;
++        g.gridy = baris;
++        g.gridwidth = 2;
++        panelIsi.add(info, g);
++        g.gridwidth = 1;
++
++        panelUtama.add(panelIsi, BorderLayout.EAST);
++
++        // ---------- bawah: tombol ----------
++        JPanel panelTombol = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
++        BtnSimpan = new JButton("Simpan");
++        BtnSimpan.addActionListener((ActionEvent e) -> simpandata());
++        BtnHapus = new JButton("Hapus");
++        BtnHapus.addActionListener((ActionEvent e) -> hapus());
++        BtnBersih = new JButton("Bersihkan");
++        BtnBersih.addActionListener((ActionEvent e) -> bersih());
++        BtnKeluar = new JButton("Keluar");
++        BtnKeluar.addActionListener((ActionEvent e) -> dispose());
++        panelTombol.add(BtnSimpan);
++        panelTombol.add(BtnHapus);
++        panelTombol.add(BtnBersih);
++        panelTombol.add(BtnKeluar);
++        panelUtama.add(panelTombol, BorderLayout.SOUTH);
++
++        getContentPane().setLayout(new BorderLayout());
++        getContentPane().add(panelUtama, BorderLayout.CENTER);
++        setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
++    }
++
++    private int tambahBaris(JPanel panel, GridBagConstraints g, int baris, String label, java.awt.Component komponen) {
++        g.gridx = 0;
++        g.gridy = baris;
++        g.weightx = 0;
++        panel.add(new JLabel(label), g);
++        g.gridx = 1;
++        g.weightx = 1;
++        panel.add(komponen, g);
++        return baris + 1;
++    }
++
++    /** Muat daftar aturan. */
++    public void tampil(String cari) {
++        Valid.tabelKosong(tabMode);
++        PreparedStatement ps = null;
++        ResultSet rs = null;
++        try {
++            String sql = "select set_batas_resep.kode_brng,ifnull(databarang.nama_brng,'') as nama_brng,"
++                    + "set_batas_resep.periode,set_batas_resep.jml_maks,set_batas_resep.persen_peringatan,"
++                    + "set_batas_resep.tindakan,ifnull(set_batas_resep.keterangan,'') as keterangan,set_batas_resep.aktif "
++                    + "from set_batas_resep left join databarang on databarang.kode_brng=set_batas_resep.kode_brng ";
++            if (cari.equals("")) {
++                ps = koneksi.prepareStatement(sql + "order by databarang.nama_brng,set_batas_resep.periode");
++            } else {
++                ps = koneksi.prepareStatement(sql
++                        + "where databarang.nama_brng like ? or set_batas_resep.kode_brng like ? "
++                        + "order by databarang.nama_brng,set_batas_resep.periode");
++                ps.setString(1, "%" + cari + "%");
++                ps.setString(2, "%" + cari + "%");
++            }
++            rs = ps.executeQuery();
++            while (rs.next()) {
++                tabMode.addRow(new Object[]{
++                    rs.getString("kode_brng"), rs.getString("nama_brng"), rs.getString("periode"),
++                    Valid.SetAngka(rs.getString("jml_maks")), Valid.SetAngka(rs.getString("persen_peringatan")),
++                    rs.getString("tindakan"), rs.getString("keterangan"), rs.getString("aktif")
++                });
++            }
++        } catch (Exception e) {
++            String pesan = String.valueOf(e);
++            if (pesan.toLowerCase().contains("doesn't exist") || pesan.toLowerCase().contains("unknown column")) {
++                JOptionPane.showMessageDialog(rootPane,
++                        "Pengaturan batas peresepan belum siap.\n\n"
++                        + "Tabel/kolom baru belum ada di database. Jalankan sekali berkas\n"
++                        + "upgrade_peringatan_batas_resep.sql pada database sik, lalu buka menu ini lagi.\n\n"
++                        + "Detail : " + pesan, "Batas Peresepan Belum Siap", JOptionPane.WARNING_MESSAGE);
++                BtnSimpan.setEnabled(false);
++                BtnHapus.setEnabled(false);
++            } else {
++                JOptionPane.showMessageDialog(rootPane, "Gagal membaca pengaturan batas peresepan :\n" + pesan);
++            }
++        } finally {
++            tutup(rs, ps);
++        }
++    }
++
++    private void isiField(int baris) {
++        try {
++            KodeBarang.setText(tabMode.getValueAt(baris, 0).toString());
++            NamaBarang.setText(tabMode.getValueAt(baris, 1).toString());
++            CmbPeriode.setSelectedItem(tabMode.getValueAt(baris, 2).toString());
++            JmlMaks.setText(tabMode.getValueAt(baris, 3).toString());
++            Persen.setText(tabMode.getValueAt(baris, 4).toString());
++            CmbTindakan.setSelectedItem(tabMode.getValueAt(baris, 5).toString());
++            Keterangan.setText(tabMode.getValueAt(baris, 6).toString());
++            CmbAktif.setSelectedItem(tabMode.getValueAt(baris, 7).toString());
++        } catch (Exception e) {
++        }
++    }
++
++    private void bersih() {
++        KodeBarang.setText("");
++        NamaBarang.setText("");
++        CmbPeriode.setSelectedItem("BULAN");
++        JmlMaks.setText("");
++        Persen.setText("80");
++        CmbTindakan.setSelectedItem("PERINGATAN");
++        Keterangan.setText("");
++        CmbAktif.setSelectedItem("Ya");
++        TCari.requestFocus();
++    }
++
++    private void pilihBarang() {
++        final DlgBarang barang = new DlgBarang(null, false);
++        barang.emptTeks();
++        barang.isCek();
++        barang.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
++        barang.addWindowListener(new WindowAdapter() {
++            @Override
++            public void windowClosed(WindowEvent e) {
++                if (barang.getTable().getSelectedRow() != -1) {
++                    KodeBarang.setText(barang.getTable().getValueAt(barang.getTable().getSelectedRow(), 1).toString());
++                    NamaBarang.setText(barang.getTable().getValueAt(barang.getTable().getSelectedRow(), 2).toString());
++                }
++            }
++        });
++        barang.setSize(getWidth() - 40, getHeight() - 40);
++        barang.setLocationRelativeTo(this);
++        barang.setVisible(true);
++    }
++
++    private void simpandata() {
++        if (KodeBarang.getText().trim().equals("")) {
++            Valid.textKosong(KodeBarang, "Obat");
++            return;
++        }
++        if (JmlMaks.getText().trim().equals("") || Valid.SetAngka(JmlMaks.getText()) <= 0) {
++            Valid.textKosong(JmlMaks, "Jumlah Maksimal");
++            return;
++        }
++        double ambang = 80;
++        if (!Persen.getText().trim().equals("")) {
++            ambang = Valid.SetAngka(Persen.getText());
++        }
++        if (ambang <= 0 || ambang > 100) {
++            JOptionPane.showMessageDialog(rootPane, "Ambang peringatan harus antara 1 sampai 100 persen.");
++            Persen.requestFocus();
++            return;
++        }
++        PreparedStatement ps = null;
++        try {
++            ps = koneksi.prepareStatement(
++                    "insert into set_batas_resep (kode_brng,periode,jml_maks,persen_peringatan,tindakan,keterangan,aktif) "
++                    + "values (?,?,?,?,?,?,?) on duplicate key update jml_maks=values(jml_maks),"
++                    + "persen_peringatan=values(persen_peringatan),tindakan=values(tindakan),"
++                    + "keterangan=values(keterangan),aktif=values(aktif)");
++            ps.setString(1, KodeBarang.getText().trim());
++            ps.setString(2, CmbPeriode.getSelectedItem().toString());
++            ps.setDouble(3, Valid.SetAngka(JmlMaks.getText()));
++            ps.setDouble(4, ambang);
++            ps.setString(5, CmbTindakan.getSelectedItem().toString());
++            ps.setString(6, Keterangan.getText().trim());
++            ps.setString(7, CmbAktif.getSelectedItem().toString());
++            ps.executeUpdate();
++            batasresep.muatUlang();
++            tampil(TCari.getText().trim());
++            bersih();
++        } catch (Exception e) {
++            JOptionPane.showMessageDialog(rootPane, "Gagal menyimpan aturan batas peresepan :\n" + e);
++        } finally {
++            tutup(null, ps);
++        }
++    }
++
++    private void hapus() {
++        if (tbAturan.getSelectedRow() == -1) {
++            JOptionPane.showMessageDialog(rootPane, "Pilih dulu aturan pada tabel yang mau dihapus.");
++            return;
++        }
++        int baris = tbAturan.getSelectedRow();
++        String kode = tabMode.getValueAt(baris, 0).toString();
++        String periode = tabMode.getValueAt(baris, 2).toString();
++        if (JOptionPane.showConfirmDialog(rootPane, "Hapus aturan " + tabMode.getValueAt(baris, 1)
++                + " periode " + periode + " ?", "Konfirmasi", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
++            return;
++        }
++        PreparedStatement ps = null;
++        try {
++            ps = koneksi.prepareStatement("delete from set_batas_resep where kode_brng=? and periode=?");
++            ps.setString(1, kode);
++            ps.setString(2, periode);
++            ps.executeUpdate();
++            batasresep.muatUlang();
++            tampil(TCari.getText().trim());
++            bersih();
++        } catch (Exception e) {
++            JOptionPane.showMessageDialog(rootPane, "Gagal menghapus aturan :\n" + e);
++        } finally {
++            tutup(null, ps);
++        }
++    }
++
++    private void tutup(ResultSet rs, PreparedStatement ps) {
++        try {
++            if (rs != null) {
++                rs.close();
++            }
++        } catch (Exception e) {
++        }
++        try {
++            if (ps != null) {
++                ps.close();
++            }
++        } catch (Exception e) {
++        }
++    }
++
++    public void isCek() {
++        if (!akses.getset_batas_resep()) {
++            BtnSimpan.setEnabled(false);
++            BtnHapus.setEnabled(false);
++            BtnBarang.setEnabled(false);
++        }
++    }
++}
+diff --git a/src/setting/DlgUser.java b/src/setting/DlgUser.java
+index fbf9f8ec1..798f4f0be 100644
+--- a/src/setting/DlgUser.java
++++ b/src/setting/DlgUser.java
+@@ -300,7 +300,7 @@ public class DlgUser extends javax.swing.JDialog {
+                 "[R]Item Evaluasi Akhir ICRA","[R]Evaluasi Akhir Pengendalian Infeksi/ICRA","[R]Item Monitoring PCRA","[R]Monitoring Risiko Pra Konstruksi/PCRA","[R]Item Evaluasi Akhir PCRA",
+                 "[R]Evaluasi Akhir Risiko Pra Konstruksi/PCRA","[R]Rekap Status Proyek PCRA/ICRA","[R]Jadwal Monitoring PCRA","[R]Jadwal Monitoring ICRA","[R]Pengingat Monitoring PCRA",
+                 "[R]Pengingat Monitoring ICRA","[R]Analisis Temuan PCRA","[R]Analisis Temuan ICRA","[R]Rekap Kinerja Kontraktor PCRA/ICRA","[R]Rekap Kepatuhan Monitoring PCRA",
+-                "[R]Rekap Kepatuhan Monitoring ICRA","[C]Rekap Kepatuhan Kebersihan Tangan","[C]Rekap Kepatuhan Petugas SKP","[C]Rekap Kepatuhan Bundle HAIs"
++                "[R]Rekap Kepatuhan Monitoring ICRA","[C]Rekap Kepatuhan Kebersihan Tangan","[C]Rekap Kepatuhan Petugas SKP","[C]Rekap Kepatuhan Bundle HAIs","[U]Batas Peresepan Obat"
+         };
+         
+         tabMode=new DefaultTableModel(null,row){
+@@ -3496,7 +3496,7 @@ public class DlgUser extends javax.swing.JDialog {
+                     "pcra_icra_rekap_kepatuhan_infeksi='"+tbUser.getValueAt(i,1256).toString()+"',"+
+                     "rekap_kepatuhan_kebersihan_tangan='"+tbUser.getValueAt(i,1257).toString()+"',"+
+                     "skp_rekap_kepatuhan_petugas='"+tbUser.getValueAt(i,1258).toString()+"',"+
+-                    "rekap_kepatuhan_bundle_hais='"+tbUser.getValueAt(i,1259).toString()+"'")==true){
++                    "rekap_kepatuhan_bundle_hais='"+tbUser.getValueAt(i,1259).toString()+"'"+sqlSetBatasResep(tbUser.getValueAt(i,1260).toString()))==true){
+                     emptTeks();
+                 }
+             }         
+@@ -5107,7 +5107,7 @@ private void BtnPrintKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_
+                                         "pcra_icra_rekap_kepatuhan_infeksi='"+tbUser.getValueAt(barisdicopy,1256).toString()+"',"+
+                                         "rekap_kepatuhan_kebersihan_tangan='"+tbUser.getValueAt(barisdicopy,1257).toString()+"',"+
+                                         "skp_rekap_kepatuhan_petugas='"+tbUser.getValueAt(barisdicopy,1258).toString()+"',"+
+-                                        "rekap_kepatuhan_bundle_hais='"+tbUser.getValueAt(barisdicopy,1259).toString()+"'");
++                                        "rekap_kepatuhan_bundle_hais='"+tbUser.getValueAt(barisdicopy,1259).toString()+"'"+sqlSetBatasResep(tbUser.getValueAt(barisdicopy,1260).toString()));
+                                 }
+                                 userdicopy="";
+                                 copyhakakses="";
+@@ -5456,7 +5456,7 @@ private void BtnPrintKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_
+                             "user.pcra_icra_item_evaluasi_konstruksi,user.pcra_icra_evaluasi_konstruksi,user.pcra_icra_rekap_status_proyek,user.pcra_icra_jadwal_monitoring_konstruksi,"+
+                             "user.pcra_icra_jadwal_monitoring_infeksi,user.pcra_icra_pengingat_monitoring_konstruksi,user.pcra_icra_pengingat_monitoring_infeksi,user.pcra_icra_analisis_temuan_konstruksi,"+
+                             "user.pcra_icra_analisis_temuan_infeksi,user.pcra_icra_rekap_kinerja_kontraktor,user.pcra_icra_rekap_kepatuhan_konstruksi,user.pcra_icra_rekap_kepatuhan_infeksi,"+
+-                            "user.rekap_kepatuhan_kebersihan_tangan,user.skp_rekap_kepatuhan_petugas,user.rekap_kepatuhan_bundle_hais from user order by AES_DECRYPT(user.id_user,'nur')");
++                            "user.rekap_kepatuhan_kebersihan_tangan,user.skp_rekap_kepatuhan_petugas,user.rekap_kepatuhan_bundle_hais"+sqlKolomBatasResep()+" from user order by AES_DECRYPT(user.id_user,'nur')");
+                         try {
+                             rs=ps.executeQuery();
+                             i=0;
+@@ -6730,7 +6730,8 @@ private void BtnPrintKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_
+                                            rs.getBoolean("pcra_icra_rekap_kepatuhan_infeksi"),
+                                            rs.getBoolean("rekap_kepatuhan_kebersihan_tangan"),
+                                            rs.getBoolean("skp_rekap_kepatuhan_petugas"),
+-                                           rs.getBoolean("rekap_kepatuhan_bundle_hais")
++                                           rs.getBoolean("rekap_kepatuhan_bundle_hais"),
++                                           nilaiBatasResep(rs)
+                                         });
+                                     }   
+                                 } catch (Exception e) {
+@@ -7992,7 +7993,8 @@ private void BtnPrintKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_
+                                        rs.getBoolean("pcra_icra_rekap_kepatuhan_infeksi"),
+                                        rs.getBoolean("rekap_kepatuhan_kebersihan_tangan"),
+                                        rs.getBoolean("skp_rekap_kepatuhan_petugas"),
+-                                       rs.getBoolean("rekap_kepatuhan_bundle_hais")
++                                       rs.getBoolean("rekap_kepatuhan_bundle_hais"),
++                                       nilaiBatasResep(rs)
+                                     });
+                                 }                                             
+                              }
+@@ -8043,4 +8045,52 @@ private void BtnPrintKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_
+             TPass.setText(tbUser.getValueAt(i,3).toString());            
+         }
+     }
++
++    /**
++     * Kolom hak akses set_batas_resep dibaca secara opsional, supaya form Data User
++     * tetap jalan pada database yang belum menjalankan upgrade_peringatan_batas_resep.sql.
++     */
++    private Boolean adaKolomBatasResep=null;
++
++    private boolean adaKolomSetBatasResep() {
++        if(adaKolomBatasResep!=null){
++            return adaKolomBatasResep;
++        }
++        adaKolomBatasResep=false;
++        PreparedStatement psc=null;
++        ResultSet rsc=null;
++        try {
++            psc=koneksi.prepareStatement("select count(*) from information_schema.columns where table_schema=database() and table_name='user' and column_name='set_batas_resep'");
++            rsc=psc.executeQuery();
++            if(rsc.next()){
++                adaKolomBatasResep=rsc.getInt(1)>0;
++            }
++        } catch (Exception e) {
++            System.out.println("Notif kolom set_batas_resep : "+e);
++            adaKolomBatasResep=false;
++        } finally {
++            try { if(rsc!=null){ rsc.close(); } } catch (Exception e) {}
++            try { if(psc!=null){ psc.close(); } } catch (Exception e) {}
++        }
++        return adaKolomBatasResep;
++    }
++
++    private String sqlKolomBatasResep() {
++        return adaKolomSetBatasResep() ? ",user.set_batas_resep" : "";
++    }
++
++    private boolean nilaiBatasResep(ResultSet rs) {
++        if(!adaKolomSetBatasResep()){
++            return false;
++        }
++        try {
++            return rs.getBoolean("set_batas_resep");
++        } catch (Exception e) {
++            return false;
++        }
++    }
++
++    private String sqlSetBatasResep(String nilai) {
++        return adaKolomSetBatasResep() ? ",set_batas_resep='"+nilai+"'" : "";
++    }
+ }
+diff --git a/src/simrskhanza/frmUtama.java b/src/simrskhanza/frmUtama.java
+index 8f5b97952..84106ecbd 100644
+--- a/src/simrskhanza/frmUtama.java
++++ b/src/simrskhanza/frmUtama.java
+@@ -1143,6 +1143,7 @@ import setting.DlgPasswordBPJS;
+ import setting.DlgRuangOperasi;
+ import setting.DlgSetHargaToko;
+ import setting.DlgSetResepPerCaraBayar;
++import setting.DlgSetBatasResep;
+ import smsui.frmSmsView;
+ import surat.MasterTemplatePersetujuanPenolakanTindakan;
+ import surat.PengumumanEPasien;
+@@ -24084,6 +24085,18 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
+         this.setCursor(Cursor.getDefaultCursor());
+     }
+     
++    private void btnSetBatasResepActionPerformed(java.awt.event.ActionEvent evt) {   
++        isTutup();
++        DlgHome.dispose();
++        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
++        DlgSetBatasResep aplikasi=new DlgSetBatasResep(this,false);
++        aplikasi.setSize(PanelUtama.getWidth(), PanelUtama.getHeight());
++        aplikasi.setLocationRelativeTo(PanelUtama);
++        aplikasi.setVisible(true);
++        aplikasi.isCek();
++        this.setCursor(Cursor.getDefaultCursor());
++    }
++    
+     private void btnSkriningTOLACActionPerformed(java.awt.event.ActionEvent evt) {                                                        
+         isTutup();
+         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+@@ -25012,7 +25025,7 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
+             btnChecklistKriteriaKeluarIsolasi,btnBridgingTTESatuSehat,btnBridgingCompositionRMESatuSehat,btnRingkasanHutangVendorAsetInventaris,btnRingkasanBebanHutangLain,btnSetResepPerCaraBayar,
+             btnSkriningTOLAC,btnAdmisiSkoringTOLAC,btnMonitoringTOLAC,btnHasilPersalinanTOLAC,btnLaporanReaksiTranfusi,btnPenilaianGRACEScore,btnPenilaianBISHOPScore,btnProfilRingkasRawatJalan,
+             btnHasilUSGTestis,btnHasilUSGKepala,btnHasilUSGMammae,btnHasilPemeriksaanSpirometri,btnSuratPernyataanBersediaDirujuk,btnSuratPernyataanBersediaMenungguDiIGD,btnPenilaianAwalMedisRalanGigi,
+-            btnLaporanMESO,btnPCRAICRAKelasKewaspadaan,btnPCRAICRAMatriksKelasKewaspadaan,btnPCRAICRAPengkajianRisikoInfeksi,btnPCRAICRAItemMonitoring,btnPCRAICRAMonitoring,btnPCRAICRAItemEvaluasi,btnPCRAICRAEvaluasiAkhir,btnPCRAICRAItemMonitoringKonstruksi,btnPCRAICRAMonitoringKonstruksi,btnPCRAICRAItemEvaluasiKonstruksi,btnPCRAICRAEvaluasiKonstruksi,btnPCRAICRARekapStatusProyek,btnPCRAICRAJadwalMonitoringKonstruksi,btnPCRAICRAJadwalMonitoringInfeksi,btnPCRAICRAPengingatMonitoringKonstruksi,btnPCRAICRAPengingatMonitoringInfeksi,btnPCRAICRAAnalisisTemuanKonstruksi,btnPCRAICRAAnalisisTemuanInfeksi,btnPCRAICRARekapKinerjaKontraktor,btnPCRAICRARekapKepatuhanKonstruksi,btnPCRAICRARekapKepatuhanInfeksi;
++            btnLaporanMESO,btnPCRAICRAKelasKewaspadaan,btnPCRAICRAMatriksKelasKewaspadaan,btnPCRAICRAPengkajianRisikoInfeksi,btnPCRAICRAItemMonitoring,btnPCRAICRAMonitoring,btnPCRAICRAItemEvaluasi,btnPCRAICRAEvaluasiAkhir,btnPCRAICRAItemMonitoringKonstruksi,btnPCRAICRAMonitoringKonstruksi,btnPCRAICRAItemEvaluasiKonstruksi,btnPCRAICRAEvaluasiKonstruksi,btnPCRAICRARekapStatusProyek,btnPCRAICRAJadwalMonitoringKonstruksi,btnPCRAICRAJadwalMonitoringInfeksi,btnPCRAICRAPengingatMonitoringKonstruksi,btnPCRAICRAPengingatMonitoringInfeksi,btnPCRAICRAAnalisisTemuanKonstruksi,btnPCRAICRAAnalisisTemuanInfeksi,btnPCRAICRARekapKinerjaKontraktor,btnPCRAICRARekapKepatuhanKonstruksi,btnPCRAICRARekapKepatuhanInfeksi,btnSetBatasResep;
+     
+     public void isWall(){
+         try{            
+@@ -31403,6 +31416,11 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
+                 Panelmenu.add(btnSetResepPerCaraBayar);
+                 jmlmenu++;
+             }
++            
++            if(akses.getset_batas_resep()==true){
++                Panelmenu.add(btnSetBatasResep);
++                jmlmenu++;
++            }
+         }    
+     }
+ 
+@@ -37638,6 +37656,11 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
+             Panelmenu.add(btnSetResepPerCaraBayar);
+             jmlmenu++;
+         }
++        
++        if(akses.getset_batas_resep()==true){
++            Panelmenu.add(btnSetBatasResep);
++            jmlmenu++;
++        }
+     }
+     
+     private void isCariIsi() {
+@@ -46379,6 +46402,13 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
+                 jmlmenu++;
+             } 
+         }
++        
++        if(akses.getset_batas_resep()==true){
++            if(btnSetBatasResep.getText().toLowerCase().trim().contains(TCari.getText().toLowerCase().trim())){
++                Panelmenu.add(btnSetBatasResep);
++                jmlmenu++;
++            } 
++        }
+     }
+     
+     private void sembunyikanDialog() {
+@@ -52481,6 +52511,14 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
+         btnSetResepPerCaraBayar.setPreferredSize(new java.awt.Dimension(200, 90));
+         btnSetResepPerCaraBayar.addActionListener(this::btnSetResepPerCaraBayarActionPerformed);
+         
++        btnSetBatasResep = new widget.ButtonBig();
++        btnSetBatasResep.setIcon(new javax.swing.ImageIcon(getClass().getResource("/48x48/medicament_18179836.png")));
++        btnSetBatasResep.setText("Batas Peresepan Obat");
++        btnSetBatasResep.setIconTextGap(0);
++        btnSetBatasResep.setName("btnSetBatasResep"); 
++        btnSetBatasResep.setPreferredSize(new java.awt.Dimension(200, 90));
++        btnSetBatasResep.addActionListener(this::btnSetBatasResepActionPerformed);
++        
+         btnSkriningTOLAC = new widget.ButtonBig();
+         btnSkriningTOLAC.setIcon(new javax.swing.ImageIcon(getClass().getResource("/48x48/pregnant-woman_14373989.png")));
+         btnSkriningTOLAC.setText("Skrining TOLAC");
+diff --git a/upgrade_peringatan_batas_resep.sql b/upgrade_peringatan_batas_resep.sql
+new file mode 100644
+index 000000000..e3d8a1187
+--- /dev/null
++++ b/upgrade_peringatan_batas_resep.sql
+@@ -0,0 +1,94 @@
++-- ============================================================================
++-- Peringatan batas peresepan obat (SIMRS Khanza)
++--
++-- Jalankan sekali pada database `sik` SEBELUM memakai fitur ini.
++-- Aman dijalankan berulang (IF NOT EXISTS).
++--
++-- Konsep:
++--   set_batas_resep  = aturan batas jumlah obat per pasien per periode.
++--                      Boleh lebih dari satu baris untuk satu obat
++--                      (mis. Paracetamol: HARI 8 tablet DAN BULAN 60 tablet).
++--   log_batas_resep  = jejak audit setiap peringatan yang muncul, termasuk
++--                      keputusan dokter (dilanjutkan / dibatalkan).
++--                      Dipakai untuk bukti monitoring & evaluasi farmasi.
++--
++-- Catatan satuan:
++--   Batas diisi dalam satuan yang sama dengan kolom `resep_dokter.jml`
++--   (satuan terkecil / satuan resep yang tampil di layar peresepan),
++--   BUKAN dalam kemasan/box.
++-- ============================================================================
++
++-- ---------------------------------------------------------------------------
++-- 1. Izin akses tersendiri untuk menu "Batas Peresepan Obat".
++--    Ditambahkan di akhir daftar hak akses agar indeks kolom lama tidak bergeser.
++-- ---------------------------------------------------------------------------
++SET @ada_kolom := (SELECT COUNT(*) FROM information_schema.columns
++                    WHERE table_schema=DATABASE() AND table_name='user' AND column_name='set_batas_resep');
++-- Tipe mengikuti kolom hak akses lain di tabel user: enum('true','false').
++SET @sql_kolom := IF(@ada_kolom=0,
++    'ALTER TABLE `user` ADD COLUMN `set_batas_resep` enum(\'true\',\'false\') DEFAULT \'false\'',
++    'SELECT 1');
++PREPARE stmt_kolom FROM @sql_kolom;
++EXECUTE stmt_kolom;
++DEALLOCATE PREPARE stmt_kolom;
++
++-- ---------------------------------------------------------------------------
++-- 2. Aturan batas dan jejak audit.
++-- ---------------------------------------------------------------------------
++CREATE TABLE IF NOT EXISTS `set_batas_resep` (
++  `kode_brng` varchar(15) NOT NULL,
++  `periode` enum('HARI','MINGGU','BULAN','TAHUN') NOT NULL DEFAULT 'BULAN',
++  `jml_maks` double NOT NULL DEFAULT '0',
++  `persen_peringatan` double NOT NULL DEFAULT '80' COMMENT 'ambang "mendekati batas", dalam persen',
++  `tindakan` enum('PERINGATAN','BLOKIR') NOT NULL DEFAULT 'PERINGATAN'
++    COMMENT 'PERINGATAN = dokter boleh lanjut, BLOKIR = resep tidak boleh disimpan',
++  `keterangan` varchar(150) DEFAULT NULL COMMENT 'alasan klinis / dasar kebijakan',
++  `aktif` enum('Ya','Tidak') NOT NULL DEFAULT 'Ya',
++  PRIMARY KEY (`kode_brng`,`periode`),
++  CONSTRAINT `set_batas_resep_ibfk_1` FOREIGN KEY (`kode_brng`)
++    REFERENCES `databarang` (`kode_brng`) ON DELETE CASCADE ON UPDATE CASCADE
++) ENGINE=InnoDB DEFAULT CHARSET=latin1;
++
++CREATE TABLE IF NOT EXISTS `log_batas_resep` (
++  `id` bigint NOT NULL AUTO_INCREMENT,
++  `waktu` datetime NOT NULL,
++  `no_resep` varchar(14) DEFAULT NULL,
++  `no_rawat` varchar(17) DEFAULT NULL,
++  `no_rkm_medis` varchar(15) DEFAULT NULL,
++  `kode_brng` varchar(15) DEFAULT NULL,
++  `nama_brng` varchar(80) DEFAULT NULL,
++  `periode` enum('HARI','MINGGU','BULAN','TAHUN') DEFAULT NULL,
++  `jml_terpakai` double DEFAULT NULL COMMENT 'pemakaian periode berjalan sebelum resep ini',
++  `jml_diresepkan` double DEFAULT NULL COMMENT 'jumlah pada resep ini',
++  `jml_maks` double DEFAULT NULL,
++  `persen` double DEFAULT NULL,
++  `status` enum('MENDEKATI','MELEBIHI') DEFAULT NULL,
++  `keputusan` enum('DILANJUTKAN','DIBATALKAN') DEFAULT NULL,
++  `user` varchar(50) DEFAULT NULL,
++  `keterangan` varchar(200) DEFAULT NULL,
++  PRIMARY KEY (`id`),
++  KEY `idx_pasien_obat` (`no_rkm_medis`,`kode_brng`,`waktu`),
++  KEY `idx_waktu` (`waktu`),
++  KEY `idx_resep` (`no_resep`)
++) ENGINE=InnoDB DEFAULT CHARSET=latin1;
++
++-- ---------------------------------------------------------------------------
++-- Memberi izin ke user tertentu (contoh: user 'admin'):
++-- ---------------------------------------------------------------------------
++-- UPDATE `user` SET set_batas_resep='true' WHERE AES_DECRYPT(id_user,'nur')='admin';
++
++-- ---------------------------------------------------------------------------
++-- Contoh pengisian (hapus / sesuaikan dengan kebijakan farmasi RS Anda).
++-- Ganti kode_brng dengan kode barang nyata di tabel databarang.
++-- ---------------------------------------------------------------------------
++-- INSERT INTO `set_batas_resep` (kode_brng,periode,jml_maks,persen_peringatan,tindakan,keterangan)
++-- SELECT kode_brng,'HARI',8,80,'PERINGATAN','Paracetamol maks 4 g/hari'
++--   FROM databarang WHERE nama_brng LIKE 'PARACETAMOL%' LIMIT 1;
++
++-- ---------------------------------------------------------------------------
++-- Query bantu untuk meninjau peringatan terbaru:
++-- ---------------------------------------------------------------------------
++-- SELECT l.waktu,l.no_rkm_medis,d.nama_brng,l.periode,l.jml_terpakai,
++--        l.jml_diresepkan,l.jml_maks,l.status,l.keputusan,l.user
++--   FROM log_batas_resep l LEFT JOIN databarang d ON d.kode_brng=l.kode_brng
++--  ORDER BY l.waktu DESC LIMIT 100;
+-- 
+2.43.0
+

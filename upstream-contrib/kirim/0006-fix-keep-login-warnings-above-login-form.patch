@@ -1,0 +1,47 @@
+From e7386cdbd01a4fbab21ef57736a49bf24f6feb18 Mon Sep 17 00:00:00 2001
+From: MacBook Pro <macbookpro@MacBooks-MacBook-Pro.local>
+Date: Sun, 8 Nov 2026 21:02:02 +0700
+Subject: [PATCH 06/19] fix: keep login warnings above login form
+
+---
+ src/simrskhanza/frmUtama.java | 8 +++++---
+ 1 file changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/src/simrskhanza/frmUtama.java b/src/simrskhanza/frmUtama.java
+index 78a11afc0..c33853ebc 100644
+--- a/src/simrskhanza/frmUtama.java
++++ b/src/simrskhanza/frmUtama.java
+@@ -8395,9 +8395,11 @@ public class frmUtama extends javax.swing.JFrame {
+                 long remainingLockout=remainingLoginLockoutMillis(attemptedUser);
+                 if(remainingLockout>0){
+                     auditLogin(attemptedUser,"LOCKED");
+-                    JOptionPane.showMessageDialog(null,"Akun terkunci setelah 3 kali gagal login. Silakan coba lagi dalam "+
++                    JOptionPane.showMessageDialog(DlgLogin,"Akun terkunci setelah 3 kali gagal login. Silakan coba lagi dalam "+
+                             ((remainingLockout+59999)/60000)+" menit.");
+                     edPwd.setText("");
++                    DlgLogin.toFront();
++                    edAdmin.requestFocusInWindow();
+                     return;
+                 }
+                 cacheigd.reset();
+@@ -8491,7 +8493,7 @@ public class frmUtama extends javax.swing.JFrame {
+                 }else if((akses.getjml1()==0)&&(akses.getjml2()==0)){
+                     auditLogin(attemptedUser,"FAILURE");
+                     boolean locked=remainingLoginLockoutMillis(attemptedUser)>0;
+-                    JOptionPane.showMessageDialog(null,locked?
++                    JOptionPane.showMessageDialog(DlgLogin,locked?
+                             "Maaf, login gagal 3 kali. Akun dikunci selama 5 menit.":
+                             "Maaf, Gagal login. ID User atau password ada yang salah ...!");
+                     BtnToolReg.setEnabled(false);
+@@ -8526,7 +8528,7 @@ public class frmUtama extends javax.swing.JFrame {
+                 }
+             } catch (java.sql.SQLException e) {
+                 System.out.println("Notifikasi audit login : "+e.getMessage());
+-                JOptionPane.showMessageDialog(null,"Login tidak dapat diproses karena audit login gagal. Silakan hubungi administrator.");
++                JOptionPane.showMessageDialog(DlgLogin,"Login tidak dapat diproses karena audit login gagal. Silakan hubungi administrator.");
+             } catch (Exception e) {
+                 System.out.println("Notifikasi : "+e);
+             }
+-- 
+2.43.0
+

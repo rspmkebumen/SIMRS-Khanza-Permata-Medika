@@ -1,0 +1,245 @@
+From 3c44b422efbbac6df1ae0661cc2cb7a72381e5b8 Mon Sep 17 00:00:00 2001
+From: RokhmanCore <Nurrokhman10@icloud.com>
+Date: Tue, 24 Nov 2026 10:47:49 +0700
+Subject: [PATCH 14/19] Perbaikan hak akses DPJP dan verifikasi SOAP
+
+---
+ src/rekammedis/RMRiwayatPerawatan.java |  15 +--
+ src/rekammedis/SoapVerifikasiDPJP.java | 121 +++++++++++++++++++++++--
+ src/simrskhanza/DlgIGD.java            |   5 +
+ 3 files changed, 125 insertions(+), 16 deletions(-)
+
+diff --git a/src/rekammedis/RMRiwayatPerawatan.java b/src/rekammedis/RMRiwayatPerawatan.java
+index d753cdd72..2722b1f43 100644
+--- a/src/rekammedis/RMRiwayatPerawatan.java
++++ b/src/rekammedis/RMRiwayatPerawatan.java
+@@ -7165,7 +7165,7 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
+             String aksi = nilai.get("aksi"), jenis = nilai.get("jenis"), noRawat = nilai.get("rawat");
+             String tanggal = nilai.get("tgl"), jam = nilai.get("jam"), alasan = "";
+             if ("edit".equals(aksi)) {
+-                if (!SoapVerifikasiDPJP.bolehVerifikasi(koneksi, jenis, noRawat, akses.getkode())) {
++                if (!SoapVerifikasiDPJP.bolehEditSOAP(koneksi, jenis, noRawat, akses.getkode())) {
+                     JOptionPane.showMessageDialog(this, "Hanya DPJP penanggung jawab yang boleh mengedit SOAP.");
+                     return;
+                 }
+@@ -7268,17 +7268,19 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
+         StringBuilder hasil = new StringBuilder("<tr><td colspan='9' align='left'>");
+         try {
+             int[] jumlah = SoapVerifikasiDPJP.hitungStatusTanggal(koneksi, tanggal, akses.getkode());
++            boolean bolehCabutTanggal = SoapVerifikasiDPJP.adaVerifikasiDPJPTanggal(
++                    koneksi, tanggal, akses.getkode());
+             if (jumlah[0] > 0) {
+                 hasil.append("<a href='").append(linkVerifikasiSOAP("verifikasiSemuaTanggal", "", "", tanggal, ""))
+                         .append("'><b style='background:#55a84f;color:white;padding:3px'>Verifikasi Semua SOAP di Tanggal : (")
+                         .append(tanggal).append(")</b></a> &nbsp; ");
+             }
+-            if (jumlah[1] > 0) {
++            if (jumlah[1] > 0 && bolehCabutTanggal) {
+                 hasil.append("<a href='").append(linkVerifikasiSOAP("cabutSemuaTanggal", "", "", tanggal, ""))
+                         .append("'><b style='background:#d9534f;color:white;padding:3px'>Hapus Semua Verifikasi di Tanggal : (")
+                         .append(tanggal).append(")</b></a> &nbsp; ");
+             }
+-            if (jumlah[0] == 0 && jumlah[1] == 0) {
++            if (jumlah[0] == 0 && (jumlah[1] == 0 || !bolehCabutTanggal)) {
+                 hasil.append("<b title='Akun ").append(akses.getkode())
+                         .append(" bukan DPJP yang bertanggung jawab pada tanggal ini' style='background:#b9d8b6;color:white;padding:3px'>")
+                         .append("Verifikasi Semua SOAP di Tanggal : (").append(tanggal).append(")</b> ")
+@@ -7293,12 +7295,13 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
+ 
+     private String tampilVerifikasiSOAP(String jenis, String noRawat, String tanggal, String jam) {
+         try {
+-            boolean dpjpLogin = SoapVerifikasiDPJP.bolehVerifikasi(koneksi, jenis, noRawat, akses.getkode());
++            boolean bolehVerifikasi = SoapVerifikasiDPJP.bolehVerifikasi(koneksi, jenis, noRawat, akses.getkode());
++            boolean dpjpLogin = SoapVerifikasiDPJP.bolehEditSOAP(koneksi, jenis, noRawat, akses.getkode());
+             SoapVerifikasiDPJP.DataVerifikasi data = SoapVerifikasiDPJP.cari(koneksi, jenis, noRawat, tanggal, jam);
+             if (data == null) {
+-                return (dpjpLogin ? "<a href='" + linkVerifikasiSOAP("verifikasi", jenis, noRawat, tanggal, jam)
++                return (bolehVerifikasi ? "<a href='" + linkVerifikasiSOAP("verifikasi", jenis, noRawat, tanggal, jam)
+                         + "'><b style='background:#55a84f;color:white;padding:3px'>Verifikasi</b></a>" :
+-                        "<b title='Akun " + akses.getkode() + " bukan DPJP yang bertanggung jawab pada SOAP ini' style='background:#b9d8b6;color:white;padding:3px'>Verifikasi</b><br><font color='gray'>Login bukan DPJP</font>")
++                        "<b title='Akun " + akses.getkode() + " tidak memiliki hak verifikasi SOAP ini' style='background:#b9d8b6;color:white;padding:3px'>Verifikasi</b><br><font color='gray'>Tidak memiliki hak verifikasi</font>")
+                         + (dpjpLogin ? "<br><a href='" + linkVerifikasiSOAP("edit", jenis, noRawat, tanggal, jam)
+                         + "'><b style='background:#2878b8;color:white;padding:3px'>Edit SOAP</b></a>" : "");
+             }
+diff --git a/src/rekammedis/SoapVerifikasiDPJP.java b/src/rekammedis/SoapVerifikasiDPJP.java
+index b7e718420..d09331118 100644
+--- a/src/rekammedis/SoapVerifikasiDPJP.java
++++ b/src/rekammedis/SoapVerifikasiDPJP.java
+@@ -63,16 +63,59 @@ public final class SoapVerifikasiDPJP {
+     private SoapVerifikasiDPJP() { }
+ 
+     static boolean bolehVerifikasi(Connection koneksi, String jenis, String noRawat, String kdDokter) throws SQLException {
++        return bolehVerifikasiSOAP(koneksi, jenis, noRawat, kdDokter);
++    }
++
++    /**
++     * Hak edit SOAP hanya untuk DPJP penanggung jawab,
++     * bukan dokter yang memperoleh hak verifikasi melalui konsultasi.
++     */
++    static boolean bolehEditSOAP(Connection koneksi, String jenis, String noRawat, String kdDokter) throws SQLException {
+         return dpjpBertanggungJawab(koneksi, jenis, noRawat, kdDokter);
+     }
+ 
++    /**
++     * Memeriksa apakah ada SOAP aktif pada tanggal tersebut
++     * yang pencabutannya memang menjadi hak DPJP login.
++     */
++    static boolean adaVerifikasiDPJPTanggal(Connection koneksi, String tanggal, String kdDokter) throws SQLException {
++        String sql = "select 1 from pemeriksaan_ralan p "
++                + "inner join soap_verifikasi_dpjp v on v.jenis_rawat='Ralan' "
++                + "and v.no_rawat=p.no_rawat and v.tgl_perawatan=p.tgl_perawatan "
++                + "and v.jam_rawat=p.jam_rawat and v.status='Aktif' "
++                + "where p.tgl_perawatan=? "
++                + "and exists(select 1 from reg_periksa r where r.no_rawat=p.no_rawat and r.kd_dokter=?) "
++                + "union all "
++                + "select 1 from pemeriksaan_ranap p "
++                + "inner join soap_verifikasi_dpjp v on v.jenis_rawat='Ranap' "
++                + "and v.no_rawat=p.no_rawat and v.tgl_perawatan=p.tgl_perawatan "
++                + "and v.jam_rawat=p.jam_rawat and v.status='Aktif' "
++                + "where p.tgl_perawatan=? "
++                + "and exists(select 1 from dpjp_ranap d where d.no_rawat=p.no_rawat and d.kd_dokter=?) "
++                + "limit 1";
++        try (PreparedStatement ps = koneksi.prepareStatement(sql)) {
++            ps.setString(1, tanggal);
++            ps.setString(2, kdDokter);
++            ps.setString(3, tanggal);
++            ps.setString(4, kdDokter);
++            try (ResultSet rs = ps.executeQuery()) {
++                return rs.next();
++            }
++        }
++    }
++
+     static boolean bolehVerifikasiTanggal(Connection koneksi, String tanggal, String kdDokter) throws SQLException {
+-        String sql = "select 1 from pemeriksaan_ralan p inner join reg_periksa r on r.no_rawat=p.no_rawat "
+-                + "where p.tgl_perawatan=? and r.kd_dokter=? union all "
+-                + "select 1 from pemeriksaan_ranap p inner join dpjp_ranap d on d.no_rawat=p.no_rawat "
+-                + "where p.tgl_perawatan=? and d.kd_dokter=? limit 1";
++        String sql = "select 1 from pemeriksaan_ralan p where p.tgl_perawatan=? and ("
++                + "exists(select 1 from reg_periksa r where r.no_rawat=p.no_rawat and r.kd_dokter=?) or "
++                + "exists(select 1 from konsultasi_medik km where km.no_rawat=p.no_rawat "
++                + "and km.kd_dokter_dikonsuli=? and km.jenis_permintaan='Konsultasi')) "
++                + "union all select 1 from pemeriksaan_ranap p where p.tgl_perawatan=? and ("
++                + "exists(select 1 from dpjp_ranap d where d.no_rawat=p.no_rawat and d.kd_dokter=?) or "
++                + "exists(select 1 from konsultasi_medik km where km.no_rawat=p.no_rawat "
++                + "and km.kd_dokter_dikonsuli=? and km.jenis_permintaan='Konsultasi')) limit 1";
+         try (PreparedStatement ps = koneksi.prepareStatement(sql)) {
+-            ps.setString(1, tanggal); ps.setString(2, kdDokter); ps.setString(3, tanggal); ps.setString(4, kdDokter);
++            ps.setString(1, tanggal); ps.setString(2, kdDokter); ps.setString(3, kdDokter);
++            ps.setString(4, tanggal); ps.setString(5, kdDokter); ps.setString(6, kdDokter);
+             try (ResultSet rs = ps.executeQuery()) { return rs.next(); }
+         }
+     }
+@@ -81,13 +124,18 @@ public final class SoapVerifikasiDPJP {
+         String sql = "select sum(case when v.status='Aktif' then 0 else 1 end) belum, "
+                 + "sum(case when v.status='Aktif' then 1 else 0 end) sudah from ("
+                 + "select 'Ralan' jenis,p.no_rawat,p.tgl_perawatan,p.jam_rawat from pemeriksaan_ralan p "
+-                + "inner join reg_periksa r on r.no_rawat=p.no_rawat where p.tgl_perawatan=? and r.kd_dokter=? "
++                + "where p.tgl_perawatan=? and (exists(select 1 from reg_periksa r where r.no_rawat=p.no_rawat and r.kd_dokter=?) "
++                + "or exists(select 1 from konsultasi_medik km where km.no_rawat=p.no_rawat "
++                + "and km.kd_dokter_dikonsuli=? and km.jenis_permintaan='Konsultasi')) "
+                 + "union all select 'Ranap' jenis,p.no_rawat,p.tgl_perawatan,p.jam_rawat from pemeriksaan_ranap p "
+-                + "inner join dpjp_ranap d on d.no_rawat=p.no_rawat where p.tgl_perawatan=? and d.kd_dokter=?"
++                + "where p.tgl_perawatan=? and (exists(select 1 from dpjp_ranap d where d.no_rawat=p.no_rawat and d.kd_dokter=?) "
++                + "or exists(select 1 from konsultasi_medik km where km.no_rawat=p.no_rawat "
++                + "and km.kd_dokter_dikonsuli=? and km.jenis_permintaan='Konsultasi'))"
+                 + ") s left join soap_verifikasi_dpjp v on v.jenis_rawat=s.jenis and v.no_rawat=s.no_rawat "
+                 + "and v.tgl_perawatan=s.tgl_perawatan and v.jam_rawat=s.jam_rawat";
+         try (PreparedStatement ps = koneksi.prepareStatement(sql)) {
+-            ps.setString(1, tanggal); ps.setString(2, kdDokter); ps.setString(3, tanggal); ps.setString(4, kdDokter);
++            ps.setString(1, tanggal); ps.setString(2, kdDokter); ps.setString(3, kdDokter);
++            ps.setString(4, tanggal); ps.setString(5, kdDokter); ps.setString(6, kdDokter);
+             try (ResultSet rs = ps.executeQuery()) {
+                 if (rs.next()) return new int[]{rs.getInt("belum"), rs.getInt("sudah")};
+             }
+@@ -170,7 +218,9 @@ public final class SoapVerifikasiDPJP {
+ 
+     private static boolean ubahSatuDalamTransaksi(Connection koneksi, String jenis, String noRawat,
+             String tanggal, String jam, String kdDokter, boolean verifikasi, String alasan) throws SQLException {
+-        if (!dpjpBertanggungJawab(koneksi, jenis, noRawat, kdDokter)) return false;
++        if (verifikasi
++                ? !bolehVerifikasiSOAP(koneksi, jenis, noRawat, kdDokter)
++                : !dpjpBertanggungJawab(koneksi, jenis, noRawat, kdDokter)) return false;
+         String sql = "select 1 from " + ("Ralan".equals(jenis) ? "pemeriksaan_ralan" : "pemeriksaan_ranap")
+                 + " where no_rawat=? and tgl_perawatan=? and jam_rawat=? for update";
+         try (PreparedStatement ps = koneksi.prepareStatement(sql)) {
+@@ -210,8 +260,59 @@ public final class SoapVerifikasiDPJP {
+         }
+     }
+ 
++    /**
++ * Hak verifikasi SOAP:
++ * DPJP utama, DPJP Ranap untuk SOAP UGD pada no_rawat yang sama,
++ * atau dokter yang dikonsuli.
++ */
++private static boolean bolehVerifikasiSOAP(
++        Connection koneksi,
++        String jenis,
++        String noRawat,
++        String kdDokter) throws SQLException {
++
++    // Hak DPJP sesuai jenis perawatan.
++    if (dpjpBertanggungJawab(koneksi, jenis, noRawat, kdDokter)) {
++        return true;
++    }
++
++    // DPJP Rawat Inap juga boleh memverifikasi SOAP UGD
++    // apabila tercatat sebagai DPJP pada nomor rawat yang sama.
++    if ("Ralan".equals(jenis)) {
++        String sqlRanap =
++                "select 1 from dpjp_ranap "
++              + "where no_rawat=? and kd_dokter=? limit 1";
++
++        try (PreparedStatement ps = koneksi.prepareStatement(sqlRanap)) {
++            ps.setString(1, noRawat);
++            ps.setString(2, kdDokter);
++
++            try (ResultSet rs = ps.executeQuery()) {
++                if (rs.next()) {
++                    return true;
++                }
++            }
++        }
++    }
++
++    // Hak dokter yang menerima konsultasi tetap dipertahankan.
++    String sql = "select 1 from konsultasi_medik "
++               + "where no_rawat=? "
++               + "and kd_dokter_dikonsuli=? "
++               + "and jenis_permintaan='Konsultasi' limit 1";
++
++    try (PreparedStatement ps = koneksi.prepareStatement(sql)) {
++        ps.setString(1, noRawat);
++        ps.setString(2, kdDokter);
++
++        try (ResultSet rs = ps.executeQuery()) {
++            return rs.next();
++        }
++    }
++}
++
+ 
+-    /** Edit SOAP dan cabut verifikasi lama dalam satu transaksi. */
++/** Edit SOAP dan cabut verifikasi lama dalam satu transaksi. */
+     static boolean editSOAP(Connection koneksi, String jenis, String noRawat,
+             String tanggal, String jam, String kdDokter, String keluhan,
+             String pemeriksaan, String penilaian, String rtl,
+diff --git a/src/simrskhanza/DlgIGD.java b/src/simrskhanza/DlgIGD.java
+index 4cd49b138..1252f8958 100644
+--- a/src/simrskhanza/DlgIGD.java
++++ b/src/simrskhanza/DlgIGD.java
+@@ -6296,6 +6296,11 @@ public final class DlgIGD extends javax.swing.JDialog {
+                                         tbPetugas.getValueAt(tbPetugas.getSelectedRow(),2).toString(),norawatdipilih
+                                     }
+                                 );
++                                Sequel.queryu2("update konsultasi_medik set no_rawat=? where no_rawat=?",2,
++                                    new String[]{
++                                        tbPetugas.getValueAt(tbPetugas.getSelectedRow(),2).toString(),norawatdipilih
++                                    }
++                                );
+                                 Sequel.queryu2("update pengembalian_deposit set no_rawat=? where no_rawat=?",2,
+                                     new String[]{
+                                         tbPetugas.getValueAt(tbPetugas.getSelectedRow(),2).toString(),norawatdipilih
+-- 
+2.43.0
+

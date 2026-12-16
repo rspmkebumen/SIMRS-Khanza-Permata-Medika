@@ -1,0 +1,819 @@
+From ae3f3510a674a181f51ea0785c640ec9e7d210d3 Mon Sep 17 00:00:00 2001
+From: blackmevally <blackmevally@gmail.com>
+Date: Wed, 16 Dec 2026 11:24:14 +0700
+Subject: [PATCH 18/19] feat: kebutuhan pelayanan (perencanaan) pada penilaian
+
+---
+ report/rptCetakPenilaianAwalMedisIGD.jrxml  | 263 +++++++++++++++++++-
+ src/rekammedis/RMPenilaianAwalMedisIGD.form | 121 ++++++++-
+ src/rekammedis/RMPenilaianAwalMedisIGD.java | 159 ++++++++++--
+ src/rekammedis/RMRiwayatPerawatan.java      |  19 +-
+ 4 files changed, 532 insertions(+), 30 deletions(-)
+
+diff --git a/report/rptCetakPenilaianAwalMedisIGD.jrxml b/report/rptCetakPenilaianAwalMedisIGD.jrxml
+index b0ed1b254..766471048 100644
+--- a/report/rptCetakPenilaianAwalMedisIGD.jrxml
++++ b/report/rptCetakPenilaianAwalMedisIGD.jrxml
+@@ -37,7 +37,7 @@ penilaian_medis_igd.suhu,penilaian_medis_igd.spo,penilaian_medis_igd.bb,penilaia
+ penilaian_medis_igd.kepala,penilaian_medis_igd.mata,penilaian_medis_igd.gigi,penilaian_medis_igd.leher,
+ penilaian_medis_igd.thoraks,penilaian_medis_igd.abdomen,penilaian_medis_igd.ekstremitas,penilaian_medis_igd.genital,penilaian_medis_igd.ket_fisik,
+ penilaian_medis_igd.ket_lokalis,penilaian_medis_igd.ekg,penilaian_medis_igd.rad,penilaian_medis_igd.lab,penilaian_medis_igd.diagnosis,
+-penilaian_medis_igd.tata,dokter.nm_dokter from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis 
++penilaian_medis_igd.perencanaan,penilaian_medis_igd.tata,dokter.nm_dokter from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis 
+ inner join penilaian_medis_igd on reg_periksa.no_rawat=penilaian_medis_igd.no_rawat 
+ inner join dokter on penilaian_medis_igd.kd_dokter=dokter.kd_dokter]]>
+ 	</queryString>
+@@ -258,6 +258,12 @@ inner join dokter on penilaian_medis_igd.kd_dokter=dokter.kd_dokter]]>
+ 		<property name="com.jaspersoft.studio.field.tree.path" value="penilaian_medis_igd"/>
+ 		<fieldDescription><![CDATA[]]></fieldDescription>
+ 	</field>
++	<field name="perencanaan" class="java.lang.String">
++		<property name="com.jaspersoft.studio.field.name" value="perencanaan"/>
++		<property name="com.jaspersoft.studio.field.label" value="perencanaan"/>
++		<property name="com.jaspersoft.studio.field.tree.path" value="penilaian_medis_igd"/>
++		<fieldDescription><![CDATA[]]></fieldDescription>
++	</field>
+ 	<field name="tata" class="java.lang.String">
+ 		<property name="com.jaspersoft.studio.field.name" value="tata"/>
+ 		<property name="com.jaspersoft.studio.field.label" value="tata"/>
+@@ -1249,9 +1255,230 @@ inner join dokter on penilaian_medis_igd.kd_dokter=dokter.kd_dokter]]>
+ 				</graphicElement>
+ 			</line>
+ 		</band>
+-		<band height="145">
++		<band height="31">
++			<staticText>
++				<reportElement positionType="Float" x="3" y="3" width="247" height="11" uuid="5b0f2c41-1c33-4a2e-9d61-6a2f5f0b7d10">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Left" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="8" isBold="true"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<text><![CDATA[VI. PERENCANAAN]]></text>
++			</staticText>
++			<rectangle>
++				<reportElement positionType="Float" x="3" y="17" width="6" height="6" uuid="4160601d-b8c9-4e19-8a85-f55eea51f5d5">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<graphicElement>
++					<pen lineWidth="0.5" lineStyle="Solid"/>
++				</graphicElement>
++			</rectangle>
++			<textField>
++				<reportElement positionType="Float" x="2" y="15" width="8" height="10" uuid="483d9472-58b6-4a3b-86c9-dddeb3a7de9c">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Center" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="6.5" isBold="true"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<textFieldExpression><![CDATA[$F{perencanaan}.contains("Preventif")?"\u221A":""]]></textFieldExpression>
++			</textField>
++			<staticText>
++				<reportElement positionType="Float" x="12" y="15" width="34" height="10" uuid="450ee4f3-71e0-46e9-bf77-bcca9b991e1f">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Left" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="8" isBold="false"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<text><![CDATA[Preventif]]></text>
++			</staticText>
++			<rectangle>
++				<reportElement positionType="Float" x="106" y="17" width="6" height="6" uuid="446b19da-9cca-4556-ab50-7143f65218c1">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<graphicElement>
++					<pen lineWidth="0.5" lineStyle="Solid"/>
++				</graphicElement>
++			</rectangle>
++			<textField>
++				<reportElement positionType="Float" x="105" y="15" width="8" height="10" uuid="7cb14c79-4c32-4608-8f82-1116a0cf60ce">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Center" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="6.5" isBold="true"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<textFieldExpression><![CDATA[$F{perencanaan}.contains("Promotif")?"\u221A":""]]></textFieldExpression>
++			</textField>
++			<staticText>
++				<reportElement positionType="Float" x="115" y="15" width="33" height="10" uuid="8b6be1c5-de29-40f8-b675-00fb0f3d580c">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Left" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="8" isBold="false"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<text><![CDATA[Promotif]]></text>
++			</staticText>
++			<rectangle>
++				<reportElement positionType="Float" x="208" y="17" width="6" height="6" uuid="6b91226f-1e4e-42c4-80cf-ca8254099e42">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<graphicElement>
++					<pen lineWidth="0.5" lineStyle="Solid"/>
++				</graphicElement>
++			</rectangle>
++			<textField>
++				<reportElement positionType="Float" x="207" y="15" width="8" height="10" uuid="ed4be469-22f9-4ff2-8e05-046706cac351">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Center" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="6.5" isBold="true"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<textFieldExpression><![CDATA[$F{perencanaan}.contains("Kuratif")?"\u221A":""]]></textFieldExpression>
++			</textField>
++			<staticText>
++				<reportElement positionType="Float" x="217" y="15" width="27" height="10" uuid="50d6dfab-f60c-4403-a006-340cd3756973">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Left" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="8" isBold="false"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<text><![CDATA[Kuratif]]></text>
++			</staticText>
++			<rectangle>
++				<reportElement positionType="Float" x="304" y="17" width="6" height="6" uuid="12f8f32e-e9e2-4672-9e6b-fed255b16b88">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<graphicElement>
++					<pen lineWidth="0.5" lineStyle="Solid"/>
++				</graphicElement>
++			</rectangle>
++			<textField>
++				<reportElement positionType="Float" x="303" y="15" width="8" height="10" uuid="91b1ff09-c724-4d61-98cf-a3276967688b">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Center" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="6.5" isBold="true"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<textFieldExpression><![CDATA[$F{perencanaan}.contains("Rehabilitatif")?"\u221A":""]]></textFieldExpression>
++			</textField>
++			<staticText>
++				<reportElement positionType="Float" x="313" y="15" width="45" height="10" uuid="bd75d637-66a3-44c7-9da8-d15f99c51127">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Left" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="8" isBold="false"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<text><![CDATA[Rehabilitatif]]></text>
++			</staticText>
++			<rectangle>
++				<reportElement positionType="Float" x="418" y="17" width="6" height="6" uuid="70f56ecc-e1df-4062-a944-eb0af6c09987">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<graphicElement>
++					<pen lineWidth="0.5" lineStyle="Solid"/>
++				</graphicElement>
++			</rectangle>
++			<textField>
++				<reportElement positionType="Float" x="417" y="15" width="8" height="10" uuid="506706fc-06eb-4ee9-8e24-93eb4e02429f">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Center" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="6.5" isBold="true"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<textFieldExpression><![CDATA[$F{perencanaan}.contains("Intensif")?"\u221A":""]]></textFieldExpression>
++			</textField>
++			<staticText>
++				<reportElement positionType="Float" x="427" y="15" width="30" height="10" uuid="64c8a381-c835-4024-bd09-34fd200be8b5">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Left" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="8" isBold="false"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<text><![CDATA[Intensif]]></text>
++			</staticText>
++			<rectangle>
++				<reportElement positionType="Float" x="517" y="17" width="6" height="6" uuid="99f2050b-6c00-44e4-bb97-8852b04eeda7">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<graphicElement>
++					<pen lineWidth="0.5" lineStyle="Solid"/>
++				</graphicElement>
++			</rectangle>
++			<textField>
++				<reportElement positionType="Float" x="516" y="15" width="8" height="10" uuid="fc70b79e-5a20-493b-975a-e700b0750bad">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Center" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="6.5" isBold="true"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<textFieldExpression><![CDATA[$F{perencanaan}.contains("Paliatif")?"\u221A":""]]></textFieldExpression>
++			</textField>
++			<staticText>
++				<reportElement positionType="Float" x="526" y="15" width="27" height="10" uuid="054daa65-7652-434f-a2a7-e3791102ab2f">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Left" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="8" isBold="false"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<text><![CDATA[Paliatif]]></text>
++			</staticText>
++			<line>
++				<reportElement positionType="Float" x="0" y="30" width="557" height="1" uuid="3c5a9b64-4e15-4c88-9053-2f7d8b6a4e32"/>
++				<graphicElement>
++					<pen lineWidth="0.75" lineStyle="Solid"/>
++				</graphicElement>
++			</line>
++			<line>
++				<reportElement positionType="Float" stretchType="RelativeToBandHeight" x="556" y="0" width="1" height="31" uuid="9d6e1f73-5a26-4d9a-b1c4-8e2f7c0d3a43">
++					<property name="com.jaspersoft.studio.unit.y" value="px"/>
++				</reportElement>
++				<graphicElement>
++					<pen lineWidth="1.0" lineStyle="Solid"/>
++				</graphicElement>
++			</line>
++			<line>
++				<reportElement positionType="Float" stretchType="RelativeToBandHeight" x="0" y="0" width="1" height="31" uuid="0a7f2e84-6b37-4eab-82d5-9f3a8d1e5b54">
++					<property name="com.jaspersoft.studio.unit.y" value="px"/>
++				</reportElement>
++				<graphicElement>
++					<pen lineWidth="1.0" lineStyle="Solid"/>
++				</graphicElement>
++			</line>
++		</band>
++		<band height="30">
+ 			<textField isStretchWithOverflow="true">
+-				<reportElement positionType="Float" x="3" y="17" width="550" height="124" uuid="1d346b8e-53ea-457f-b6d0-460ee30e034d">
++				<reportElement positionType="Float" x="3" y="18" width="550" height="10" uuid="1d346b8e-53ea-457f-b6d0-460ee30e034d">
+ 					<property name="com.jaspersoft.studio.unit.height" value="px"/>
+ 				</reportElement>
+ 				<textElement verticalAlignment="Top">
+@@ -1269,16 +1496,38 @@ inner join dokter on penilaian_medis_igd.kd_dokter=dokter.kd_dokter]]>
+ 					<font fontName="Tahoma" size="8" isBold="true"/>
+ 					<paragraph lineSpacing="Single"/>
+ 				</textElement>
+-				<text><![CDATA[VI. TATALAKSANA]]></text>
++				<text><![CDATA[VII. TATALAKSANA]]></text>
+ 			</staticText>
+ 			<line>
+-				<reportElement positionType="Float" x="0" y="144" width="557" height="1" uuid="554b2ed8-96c2-4283-b99d-499c8dd939f6"/>
++				<reportElement positionType="Float" x="0" y="16" width="557" height="1" uuid="b7e3c1a9-4d52-4f8e-9a61-2c8f0e5d7b13"/>
++				<graphicElement>
++					<pen lineWidth="0.75" lineStyle="Solid"/>
++				</graphicElement>
++			</line>
++			<line>
++				<reportElement positionType="Float" stretchType="RelativeToBandHeight" x="0" y="16" width="1" height="13" uuid="c4d2e8b0-5a63-4c9f-8b72-3d9e1f6c8a24">
++					<property name="com.jaspersoft.studio.unit.y" value="px"/>
++				</reportElement>
++				<graphicElement>
++					<pen lineWidth="0.75" lineStyle="Solid"/>
++				</graphicElement>
++			</line>
++			<line>
++				<reportElement positionType="Float" stretchType="RelativeToBandHeight" x="556" y="16" width="1" height="13" uuid="d5e3f9c1-6b74-4da0-9c83-4eaf207d9b35">
++					<property name="com.jaspersoft.studio.unit.y" value="px"/>
++				</reportElement>
++				<graphicElement>
++					<pen lineWidth="0.75" lineStyle="Solid"/>
++				</graphicElement>
++			</line>
++			<line>
++				<reportElement positionType="Float" x="0" y="29" width="557" height="1" uuid="554b2ed8-96c2-4283-b99d-499c8dd939f6"/>
+ 				<graphicElement>
+ 					<pen lineWidth="0.75" lineStyle="Solid"/>
+ 				</graphicElement>
+ 			</line>
+ 			<line>
+-				<reportElement positionType="Float" stretchType="RelativeToBandHeight" x="556" y="0" width="1" height="144" uuid="210370e1-5699-4071-8263-4c2be50deca7">
++				<reportElement positionType="Float" stretchType="RelativeToBandHeight" x="556" y="0" width="1" height="30" uuid="210370e1-5699-4071-8263-4c2be50deca7">
+ 					<property name="com.jaspersoft.studio.unit.y" value="px"/>
+ 				</reportElement>
+ 				<graphicElement>
+@@ -1286,7 +1535,7 @@ inner join dokter on penilaian_medis_igd.kd_dokter=dokter.kd_dokter]]>
+ 				</graphicElement>
+ 			</line>
+ 			<line>
+-				<reportElement positionType="Float" stretchType="RelativeToBandHeight" x="0" y="0" width="1" height="144" uuid="dde71b26-e638-4dde-824c-95453d8aff8c">
++				<reportElement positionType="Float" stretchType="RelativeToBandHeight" x="0" y="0" width="1" height="30" uuid="dde71b26-e638-4dde-824c-95453d8aff8c">
+ 					<property name="com.jaspersoft.studio.unit.y" value="px"/>
+ 				</reportElement>
+ 				<graphicElement>
+diff --git a/src/rekammedis/RMPenilaianAwalMedisIGD.form b/src/rekammedis/RMPenilaianAwalMedisIGD.form
+index 7bc3e3780..7d9e0590d 100755
+--- a/src/rekammedis/RMPenilaianAwalMedisIGD.form
++++ b/src/rekammedis/RMPenilaianAwalMedisIGD.form
+@@ -678,7 +678,7 @@
+                         </Property>
+                         <Property name="name" type="java.lang.String" value="FormInput" noResource="true"/>
+                         <Property name="preferredSize" type="java.awt.Dimension" editor="org.netbeans.beaninfo.editors.DimensionEditor">
+-                          <Dimension value="[870, 1383]"/>
++                          <Dimension value="[870, 1443]"/>
+                         </Property>
+                       </Properties>
+ 
+@@ -2110,7 +2110,7 @@
+                           </Properties>
+                           <Constraints>
+                             <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
+-                              <AbsoluteConstraints x="44" y="1070" width="810" height="303"/>
++                              <AbsoluteConstraints x="44" y="1130" width="810" height="303"/>
+                             </Constraint>
+                           </Constraints>
+ 
+@@ -2136,12 +2136,125 @@
+                         <Component class="widget.Label" name="jLabel103">
+                           <Properties>
+                             <Property name="horizontalAlignment" type="int" value="2"/>
+-                            <Property name="text" type="java.lang.String" value="VI. TATALAKSANA"/>
++                            <Property name="text" type="java.lang.String" value="VII. TATALAKSANA"/>
+                             <Property name="name" type="java.lang.String" value="jLabel103" noResource="true"/>
+                           </Properties>
+                           <Constraints>
+                             <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
+-                              <AbsoluteConstraints x="10" y="1050" width="190" height="23"/>
++                              <AbsoluteConstraints x="10" y="1110" width="190" height="23"/>
++                            </Constraint>
++                          </Constraints>
++                        </Component>
++                        <Component class="javax.swing.JSeparator" name="jSeparator17">
++                          <Properties>
++                            <Property name="background" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
++                              <Color blue="ea" green="f4" red="ef" type="rgb"/>
++                            </Property>
++                            <Property name="foreground" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
++                              <Color blue="ea" green="f4" red="ef" type="rgb"/>
++                            </Property>
++                            <Property name="border" type="javax.swing.border.Border" editor="org.netbeans.modules.form.editors2.BorderEditor">
++                              <Border info="org.netbeans.modules.form.compat2.border.LineBorderInfo">
++                                <LineBorder>
++                                  <Color PropertyName="color" blue="ea" green="f4" red="ef" type="rgb"/>
++                                </LineBorder>
++                              </Border>
++                            </Property>
++                            <Property name="name" type="java.lang.String" value="jSeparator17" noResource="true"/>
++                          </Properties>
++                          <Constraints>
++                            <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
++                              <AbsoluteConstraints x="0" y="1110" width="880" height="1"/>
++                            </Constraint>
++                          </Constraints>
++                        </Component>
++                        <Component class="widget.Label" name="jLabel104">
++                          <Properties>
++                            <Property name="horizontalAlignment" type="int" value="2"/>
++                            <Property name="text" type="java.lang.String" value="VI. PERENCANAAN"/>
++                            <Property name="name" type="java.lang.String" value="jLabel104" noResource="true"/>
++                          </Properties>
++                          <Constraints>
++                            <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
++                              <AbsoluteConstraints x="10" y="1050" width="260" height="23"/>
++                            </Constraint>
++                          </Constraints>
++                        </Component>
++                        <Component class="widget.CekBox" name="CekPreventif">
++                          <Properties>
++                            <Property name="horizontalAlignment" type="int" value="2"/>
++                            <Property name="horizontalTextPosition" type="int" value="4"/>
++                            <Property name="text" type="java.lang.String" value="Preventif"/>
++                            <Property name="name" type="java.lang.String" value="CekPreventif" noResource="true"/>
++                          </Properties>
++                          <Constraints>
++                            <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
++                              <AbsoluteConstraints x="44" y="1075" width="130" height="23"/>
++                            </Constraint>
++                          </Constraints>
++                        </Component>
++                        <Component class="widget.CekBox" name="CekPromotif">
++                          <Properties>
++                            <Property name="horizontalAlignment" type="int" value="2"/>
++                            <Property name="horizontalTextPosition" type="int" value="4"/>
++                            <Property name="text" type="java.lang.String" value="Promotif"/>
++                            <Property name="name" type="java.lang.String" value="CekPromotif" noResource="true"/>
++                          </Properties>
++                          <Constraints>
++                            <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
++                              <AbsoluteConstraints x="190" y="1075" width="130" height="23"/>
++                            </Constraint>
++                          </Constraints>
++                        </Component>
++                        <Component class="widget.CekBox" name="CekKuratif">
++                          <Properties>
++                            <Property name="horizontalAlignment" type="int" value="2"/>
++                            <Property name="horizontalTextPosition" type="int" value="4"/>
++                            <Property name="text" type="java.lang.String" value="Kuratif"/>
++                            <Property name="name" type="java.lang.String" value="CekKuratif" noResource="true"/>
++                          </Properties>
++                          <Constraints>
++                            <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
++                              <AbsoluteConstraints x="336" y="1075" width="130" height="23"/>
++                            </Constraint>
++                          </Constraints>
++                        </Component>
++                        <Component class="widget.CekBox" name="CekRehabilitatif">
++                          <Properties>
++                            <Property name="horizontalAlignment" type="int" value="2"/>
++                            <Property name="horizontalTextPosition" type="int" value="4"/>
++                            <Property name="text" type="java.lang.String" value="Rehabilitatif"/>
++                            <Property name="name" type="java.lang.String" value="CekRehabilitatif" noResource="true"/>
++                          </Properties>
++                          <Constraints>
++                            <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
++                              <AbsoluteConstraints x="482" y="1075" width="160" height="23"/>
++                            </Constraint>
++                          </Constraints>
++                        </Component>
++                        <Component class="widget.CekBox" name="CekIntensif">
++                          <Properties>
++                            <Property name="horizontalAlignment" type="int" value="2"/>
++                            <Property name="horizontalTextPosition" type="int" value="4"/>
++                            <Property name="text" type="java.lang.String" value="Intensif"/>
++                            <Property name="name" type="java.lang.String" value="CekIntensif" noResource="true"/>
++                          </Properties>
++                          <Constraints>
++                            <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
++                              <AbsoluteConstraints x="650" y="1075" width="105" height="23"/>
++                            </Constraint>
++                          </Constraints>
++                        </Component>
++                        <Component class="widget.CekBox" name="CekPaliatif">
++                          <Properties>
++                            <Property name="horizontalAlignment" type="int" value="2"/>
++                            <Property name="horizontalTextPosition" type="int" value="4"/>
++                            <Property name="text" type="java.lang.String" value="Paliatif"/>
++                            <Property name="name" type="java.lang.String" value="CekPaliatif" noResource="true"/>
++                          </Properties>
++                          <Constraints>
++                            <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
++                              <AbsoluteConstraints x="760" y="1075" width="105" height="23"/>
+                             </Constraint>
+                           </Constraints>
+                         </Component>
+diff --git a/src/rekammedis/RMPenilaianAwalMedisIGD.java b/src/rekammedis/RMPenilaianAwalMedisIGD.java
+index fd13bf12a..a50f97e59 100755
+--- a/src/rekammedis/RMPenilaianAwalMedisIGD.java
++++ b/src/rekammedis/RMPenilaianAwalMedisIGD.java
+@@ -94,7 +94,7 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+         tabMode=new DefaultTableModel(null,new Object[]{
+             "No.Rawat","No.RM","Nama Pasien","Tgl.Lahir","J.K.","Kode Dokter","Nama Dokter","Tanggal","Anamnesis","Hubungan","Keluhan Utama","Riwayat Penyakit Sekarang","Riwayat Penyakit Dahulu",
+             "Riwayat Penyakit Keluarga","Riwayat Penggunakan Obat","Riwayat Alergi","Keadaan Umum","GCS","Kesadaran","TD(mmHg)","Nadi(x/menit)","RR(x/menit)","Suhu","SpO2","BB(Kg)","TB(cm)","Kepala",
+-            "Mata","Gigi & Mulut","Leher","Thoraks","Abdomen","Genital & Anus","Ekstremitas","Ket.Pemeriksaan Fisik","Ket.Status Lokalis","EKG","Radiologi","Laborat","Diagnosis/Asesmen","Tatalaksana"
++            "Mata","Gigi & Mulut","Leher","Thoraks","Abdomen","Genital & Anus","Ekstremitas","Ket.Pemeriksaan Fisik","Ket.Status Lokalis","EKG","Radiologi","Laborat","Diagnosis/Asesmen","Perencanaan","Tatalaksana"
+         }){
+               @Override public boolean isCellEditable(int rowIndex, int colIndex){return false;}
+         };
+@@ -103,7 +103,7 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+         tbObat.setPreferredScrollableViewportSize(new Dimension(500,500));
+         tbObat.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+ 
+-        for (i = 0; i < 41; i++) {
++        for (i = 0; i < 42; i++) {
+             TableColumn column = tbObat.getColumnModel().getColumn(i);
+             if(i==0){
+                 column.setPreferredWidth(105);
+@@ -186,6 +186,8 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+             }else if(i==39){
+                 column.setPreferredWidth(150);
+             }else if(i==40){
++                column.setPreferredWidth(200);
++            }else if(i==41){
+                 column.setPreferredWidth(300);
+             }
+         }
+@@ -380,6 +382,14 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+         Diagnosis = new widget.TextArea();
+         jSeparator16 = new javax.swing.JSeparator();
+         jLabel102 = new widget.Label();
++        jSeparator17 = new javax.swing.JSeparator();
++        jLabel104 = new widget.Label();
++        CekPreventif = new widget.CekBox();
++        CekPromotif = new widget.CekBox();
++        CekKuratif = new widget.CekBox();
++        CekRehabilitatif = new widget.CekBox();
++        CekIntensif = new widget.CekBox();
++        CekPaliatif = new widget.CekBox();
+         scrollPane13 = new widget.ScrollPane();
+         Tatalaksana = new widget.TextArea();
+         jLabel103 = new widget.Label();
+@@ -765,7 +775,7 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+         FormInput.setBackground(new java.awt.Color(255, 255, 255));
+         FormInput.setBorder(null);
+         FormInput.setName("FormInput"); // NOI18N
+-        FormInput.setPreferredSize(new java.awt.Dimension(870, 1383));
++        FormInput.setPreferredSize(new java.awt.Dimension(870, 1443));
+         FormInput.setLayout(null);
+ 
+         TNoRw.setHighlighter(null);
+@@ -1478,13 +1488,68 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+         scrollPane13.setViewportView(Tatalaksana);
+ 
+         FormInput.add(scrollPane13);
+-        scrollPane13.setBounds(44, 1070, 810, 303);
++        scrollPane13.setBounds(44, 1130, 810, 303);
+ 
+         jLabel103.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+-        jLabel103.setText("VI. TATALAKSANA");
++        jLabel103.setText("VII. TATALAKSANA");
+         jLabel103.setName("jLabel103"); // NOI18N
+         FormInput.add(jLabel103);
+-        jLabel103.setBounds(10, 1050, 190, 23);
++        jLabel103.setBounds(10, 1110, 190, 23);
++
++        jSeparator17.setBackground(new java.awt.Color(239, 244, 234));
++        jSeparator17.setForeground(new java.awt.Color(239, 244, 234));
++        jSeparator17.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(239, 244, 234)));
++        jSeparator17.setName("jSeparator17"); // NOI18N
++        FormInput.add(jSeparator17);
++        jSeparator17.setBounds(0, 1110, 880, 1);
++
++        jLabel104.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
++        jLabel104.setText("VI. PERENCANAAN");
++        jLabel104.setName("jLabel104"); // NOI18N
++        FormInput.add(jLabel104);
++        jLabel104.setBounds(10, 1050, 260, 23);
++
++        CekPreventif.setText("Preventif");
++        CekPreventif.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
++        CekPreventif.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
++        CekPreventif.setName("CekPreventif"); // NOI18N
++        FormInput.add(CekPreventif);
++        CekPreventif.setBounds(44, 1075, 130, 23);
++
++        CekPromotif.setText("Promotif");
++        CekPromotif.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
++        CekPromotif.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
++        CekPromotif.setName("CekPromotif"); // NOI18N
++        FormInput.add(CekPromotif);
++        CekPromotif.setBounds(190, 1075, 130, 23);
++
++        CekKuratif.setText("Kuratif");
++        CekKuratif.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
++        CekKuratif.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
++        CekKuratif.setName("CekKuratif"); // NOI18N
++        FormInput.add(CekKuratif);
++        CekKuratif.setBounds(336, 1075, 130, 23);
++
++        CekRehabilitatif.setText("Rehabilitatif");
++        CekRehabilitatif.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
++        CekRehabilitatif.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
++        CekRehabilitatif.setName("CekRehabilitatif"); // NOI18N
++        FormInput.add(CekRehabilitatif);
++        CekRehabilitatif.setBounds(482, 1075, 160, 23);
++
++        CekIntensif.setText("Intensif");
++        CekIntensif.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
++        CekIntensif.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
++        CekIntensif.setName("CekIntensif"); // NOI18N
++        FormInput.add(CekIntensif);
++        CekIntensif.setBounds(650, 1075, 105, 23);
++
++        CekPaliatif.setText("Paliatif");
++        CekPaliatif.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
++        CekPaliatif.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
++        CekPaliatif.setName("CekPaliatif"); // NOI18N
++        FormInput.add(CekPaliatif);
++        CekPaliatif.setBounds(760, 1075, 105, 23);
+ 
+         label11.setText("Tanggal :");
+         label11.setName("label11"); // NOI18N
+@@ -2485,7 +2550,7 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+                 "penilaian_medis_igd.kd_dokter,penilaian_medis_igd.anamnesis,penilaian_medis_igd.hubungan,penilaian_medis_igd.keluhan_utama,penilaian_medis_igd.rps,penilaian_medis_igd.rpk,penilaian_medis_igd.rpd,penilaian_medis_igd.rpo,penilaian_medis_igd.alergi,"+
+                 "penilaian_medis_igd.keadaan,penilaian_medis_igd.gcs,penilaian_medis_igd.kesadaran,penilaian_medis_igd.td,penilaian_medis_igd.nadi,penilaian_medis_igd.rr,penilaian_medis_igd.suhu,penilaian_medis_igd.spo,penilaian_medis_igd.bb,penilaian_medis_igd.tb,"+
+                 "penilaian_medis_igd.kepala,penilaian_medis_igd.mata,penilaian_medis_igd.gigi,penilaian_medis_igd.leher,penilaian_medis_igd.thoraks,penilaian_medis_igd.abdomen,penilaian_medis_igd.ekstremitas,penilaian_medis_igd.genital,penilaian_medis_igd.ket_fisik,"+
+-                "penilaian_medis_igd.ket_lokalis,penilaian_medis_igd.ekg,penilaian_medis_igd.rad,penilaian_medis_igd.lab,penilaian_medis_igd.diagnosis,penilaian_medis_igd.tata,dokter.nm_dokter "+
++                "penilaian_medis_igd.ket_lokalis,penilaian_medis_igd.ekg,penilaian_medis_igd.rad,penilaian_medis_igd.lab,penilaian_medis_igd.diagnosis,penilaian_medis_igd.perencanaan,penilaian_medis_igd.tata,dokter.nm_dokter "+
+                 "from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis "+
+                 "inner join penilaian_medis_igd on reg_periksa.no_rawat=penilaian_medis_igd.no_rawat "+
+                 "inner join dokter on penilaian_medis_igd.kd_dokter=dokter.kd_dokter where penilaian_medis_igd.no_rawat='"+tbObat.getValueAt(tbObat.getSelectedRow(),0).toString()+"'",param);
+@@ -2849,6 +2914,13 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+     private widget.Label jLabel101;
+     private widget.Label jLabel102;
+     private widget.Label jLabel103;
++    private widget.Label jLabel104;
++    private widget.CekBox CekPreventif;
++    private widget.CekBox CekPromotif;
++    private widget.CekBox CekKuratif;
++    private widget.CekBox CekRehabilitatif;
++    private widget.CekBox CekIntensif;
++    private widget.CekBox CekPaliatif;
+     private widget.Label jLabel11;
+     private widget.Label jLabel12;
+     private widget.Label jLabel13;
+@@ -2904,6 +2976,7 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+     private javax.swing.JSeparator jSeparator14;
+     private javax.swing.JSeparator jSeparator15;
+     private javax.swing.JSeparator jSeparator16;
++    private javax.swing.JSeparator jSeparator17;
+     private widget.Label label11;
+     private widget.Label label14;
+     private widget.panelisi panelGlass8;
+@@ -2935,7 +3008,7 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+                         "penilaian_medis_igd.kd_dokter,penilaian_medis_igd.anamnesis,penilaian_medis_igd.hubungan,penilaian_medis_igd.keluhan_utama,penilaian_medis_igd.rps,penilaian_medis_igd.rpk,penilaian_medis_igd.rpd,penilaian_medis_igd.rpo,penilaian_medis_igd.alergi,"+
+                         "penilaian_medis_igd.keadaan,penilaian_medis_igd.gcs,penilaian_medis_igd.kesadaran,penilaian_medis_igd.td,penilaian_medis_igd.nadi,penilaian_medis_igd.rr,penilaian_medis_igd.suhu,penilaian_medis_igd.spo,penilaian_medis_igd.bb,penilaian_medis_igd.tb,"+
+                         "penilaian_medis_igd.kepala,penilaian_medis_igd.mata,penilaian_medis_igd.gigi,penilaian_medis_igd.leher,penilaian_medis_igd.thoraks,penilaian_medis_igd.abdomen,penilaian_medis_igd.ekstremitas,penilaian_medis_igd.genital,penilaian_medis_igd.ket_fisik,"+
+-                        "penilaian_medis_igd.ket_lokalis,penilaian_medis_igd.ekg,penilaian_medis_igd.rad,penilaian_medis_igd.lab,penilaian_medis_igd.diagnosis,penilaian_medis_igd.tata,dokter.nm_dokter "+
++                        "penilaian_medis_igd.ket_lokalis,penilaian_medis_igd.ekg,penilaian_medis_igd.rad,penilaian_medis_igd.lab,penilaian_medis_igd.diagnosis,penilaian_medis_igd.perencanaan,penilaian_medis_igd.tata,dokter.nm_dokter "+
+                         "from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis "+
+                         "inner join penilaian_medis_igd on reg_periksa.no_rawat=penilaian_medis_igd.no_rawat "+
+                         "inner join dokter on penilaian_medis_igd.kd_dokter=dokter.kd_dokter where "+
+@@ -2946,7 +3019,7 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+                         "penilaian_medis_igd.kd_dokter,penilaian_medis_igd.anamnesis,penilaian_medis_igd.hubungan,penilaian_medis_igd.keluhan_utama,penilaian_medis_igd.rps,penilaian_medis_igd.rpk,penilaian_medis_igd.rpd,penilaian_medis_igd.rpo,penilaian_medis_igd.alergi,"+
+                         "penilaian_medis_igd.keadaan,penilaian_medis_igd.gcs,penilaian_medis_igd.kesadaran,penilaian_medis_igd.td,penilaian_medis_igd.nadi,penilaian_medis_igd.rr,penilaian_medis_igd.suhu,penilaian_medis_igd.spo,penilaian_medis_igd.bb,penilaian_medis_igd.tb,"+
+                         "penilaian_medis_igd.kepala,penilaian_medis_igd.mata,penilaian_medis_igd.gigi,penilaian_medis_igd.leher,penilaian_medis_igd.thoraks,penilaian_medis_igd.abdomen,penilaian_medis_igd.ekstremitas,penilaian_medis_igd.genital,penilaian_medis_igd.ket_fisik,"+
+-                        "penilaian_medis_igd.ket_lokalis,penilaian_medis_igd.ekg,penilaian_medis_igd.rad,penilaian_medis_igd.lab,penilaian_medis_igd.diagnosis,penilaian_medis_igd.tata,dokter.nm_dokter "+
++                        "penilaian_medis_igd.ket_lokalis,penilaian_medis_igd.ekg,penilaian_medis_igd.rad,penilaian_medis_igd.lab,penilaian_medis_igd.diagnosis,penilaian_medis_igd.perencanaan,penilaian_medis_igd.tata,dokter.nm_dokter "+
+                         "from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis "+
+                         "inner join penilaian_medis_igd on reg_periksa.no_rawat=penilaian_medis_igd.no_rawat "+
+                         "inner join dokter on penilaian_medis_igd.kd_dokter=dokter.kd_dokter where "+
+@@ -2974,7 +3047,8 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+                         rs.getString("anamnesis"),rs.getString("hubungan"),rs.getString("keluhan_utama"),rs.getString("rps"),rs.getString("rpd"),rs.getString("rpk"),rs.getString("rpo"),rs.getString("alergi"),
+                         rs.getString("keadaan"),rs.getString("gcs"),rs.getString("kesadaran"),rs.getString("td"),rs.getString("nadi"),rs.getString("rr"),rs.getString("suhu"),rs.getString("spo"),rs.getString("bb"),
+                         rs.getString("tb"),rs.getString("kepala"),rs.getString("mata"),rs.getString("gigi"),rs.getString("leher"),rs.getString("thoraks"),rs.getString("abdomen"),rs.getString("genital"),
+-                        rs.getString("ekstremitas"),rs.getString("ket_fisik"),rs.getString("ket_lokalis"),rs.getString("ekg"),rs.getString("rad"),rs.getString("lab"),rs.getString("diagnosis"),rs.getString("tata")
++                        rs.getString("ekstremitas"),rs.getString("ket_fisik"),rs.getString("ket_lokalis"),rs.getString("ekg"),rs.getString("rad"),rs.getString("lab"),rs.getString("diagnosis"),
++                        rs.getString("perencanaan"),rs.getString("tata")
+                     });
+                 }
+             } catch (Exception e) {
+@@ -2994,6 +3068,54 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+         LCount.setText(""+tabMode.getRowCount());
+     }
+ 
++    private String getPerencanaan() {
++        StringBuilder hasil = new StringBuilder();
++        if(CekPreventif.isSelected()==true){
++            hasil.append("Preventif");
++        }
++        if(CekPromotif.isSelected()==true){
++            if(hasil.length()>0){
++                hasil.append(",");
++            }
++            hasil.append("Promotif");
++        }
++        if(CekKuratif.isSelected()==true){
++            if(hasil.length()>0){
++                hasil.append(",");
++            }
++            hasil.append("Kuratif");
++        }
++        if(CekRehabilitatif.isSelected()==true){
++            if(hasil.length()>0){
++                hasil.append(",");
++            }
++            hasil.append("Rehabilitatif");
++        }
++        if(CekIntensif.isSelected()==true){
++            if(hasil.length()>0){
++                hasil.append(",");
++            }
++            hasil.append("Intensif");
++        }
++        if(CekPaliatif.isSelected()==true){
++            if(hasil.length()>0){
++                hasil.append(",");
++            }
++            hasil.append("Paliatif");
++        }
++        return hasil.toString();
++    }
++
++    private void setPerencanaan(String nilai) {
++        String data=nilai==null?"":nilai;
++        CekPreventif.setSelected(data.contains("Preventif"));
++        CekPromotif.setSelected(data.contains("Promotif"));
++        CekKuratif.setSelected(data.contains("Kuratif"));
++        CekRehabilitatif.setSelected(data.contains("Rehabilitatif"));
++        CekIntensif.setSelected(data.contains("Intensif"));
++        CekPaliatif.setSelected(data.contains("Paliatif"));
++    }
++
+     public void emptTeks() {
+         Anamnesis.setSelectedIndex(0);
+         Hubungan.setText("");
+@@ -3027,6 +3149,7 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+         Laborat.setText("");
+         Diagnosis.setText("");
+         Tatalaksana.setText("");
++        setPerencanaan("");
+         TglAsuhan.setDate(new Date());
+         TabRawat.setSelectedIndex(0);
+         Anamnesis.requestFocus();
+@@ -3071,7 +3194,8 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+             Radiologi.setText(tbObat.getValueAt(tbObat.getSelectedRow(),37).toString());
+             Laborat.setText(tbObat.getValueAt(tbObat.getSelectedRow(),38).toString());
+             Diagnosis.setText(tbObat.getValueAt(tbObat.getSelectedRow(),39).toString());
+-            Tatalaksana.setText(tbObat.getValueAt(tbObat.getSelectedRow(),40).toString());
++            setPerencanaan(tbObat.getValueAt(tbObat.getSelectedRow(),40).toString());
++            Tatalaksana.setText(tbObat.getValueAt(tbObat.getSelectedRow(),41).toString());
+             Valid.SetTgl2(TglAsuhan,tbObat.getValueAt(tbObat.getSelectedRow(),7).toString());
+         }
+     }
+@@ -3157,12 +3281,12 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+     }
+ 
+     private void ganti() {
+-        if(Sequel.mengedittf("penilaian_medis_igd","no_rawat=?","no_rawat=?,tanggal=?,kd_dokter=?,anamnesis=?,hubungan=?,keluhan_utama=?,rps=?,rpd=?,rpk=?,rpo=?,alergi=?,keadaan=?,gcs=?,kesadaran=?,td=?,nadi=?,rr=?,suhu=?,spo=?,bb=?,tb=?,kepala=?,mata=?,gigi=?,leher=?,thoraks=?,abdomen=?,genital=?,ekstremitas=?,ket_fisik=?,ket_lokalis=?,ekg=?,rad=?,lab=?,diagnosis=?,tata=?",37,new String[]{
++        if(Sequel.mengedittf("penilaian_medis_igd","no_rawat=?","no_rawat=?,tanggal=?,kd_dokter=?,anamnesis=?,hubungan=?,keluhan_utama=?,rps=?,rpd=?,rpk=?,rpo=?,alergi=?,keadaan=?,gcs=?,kesadaran=?,td=?,nadi=?,rr=?,suhu=?,spo=?,bb=?,tb=?,kepala=?,mata=?,gigi=?,leher=?,thoraks=?,abdomen=?,genital=?,ekstremitas=?,ket_fisik=?,ket_lokalis=?,ekg=?,rad=?,lab=?,diagnosis=?,perencanaan=?,tata=?",38,new String[]{
+                 TNoRw.getText(),Valid.SetTgl(TglAsuhan.getSelectedItem()+"")+" "+TglAsuhan.getSelectedItem().toString().substring(11,19),KdDokter.getText(),Anamnesis.getSelectedItem().toString(),Hubungan.getText(),
+                     KeluhanUtama.getText(),RPS.getText(),RPD.getText(),RPK.getText(),RPO.getText(),Alergi.getText(),Keadaan.getSelectedItem().toString(),GCS.getText(),Kesadaran.getSelectedItem().toString(),TD.getText(),
+                     Nadi.getText(),RR.getText(),Suhu.getText(),SPO.getText(),BB.getText(),TB.getText(),Kepala.getSelectedItem().toString(),Mata.getSelectedItem().toString(),Gigi.getSelectedItem().toString(),Leher.getSelectedItem().toString(),
+                     Thoraks.getSelectedItem().toString(),Abdomen.getSelectedItem().toString(),Genital.getSelectedItem().toString(),Ekstremitas.getSelectedItem().toString(),KetFisik.getText(),KetLokalis.getText(),EKG.getText(),
+-                    Radiologi.getText(),Laborat.getText(),Diagnosis.getText(),Tatalaksana.getText(),tbObat.getValueAt(tbObat.getSelectedRow(),0).toString()
++                    Radiologi.getText(),Laborat.getText(),Diagnosis.getText(),getPerencanaan(),Tatalaksana.getText(),tbObat.getValueAt(tbObat.getSelectedRow(),0).toString()
+             })==true){
+                if(!Alergi.getText().equals("")){
+                    Sequel.menyimpan2("alergi_pasien","?,?",2,new String[]{TNoRM.getText(),Alergi.getText()},"no_rkm_medis=?","alergi=?",2,new String[]{Alergi.getText(),TNoRM.getText()});
+@@ -3207,19 +3331,20 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+                tbObat.setValueAt(Radiologi.getText(),tbObat.getSelectedRow(),37);
+                tbObat.setValueAt(Laborat.getText(),tbObat.getSelectedRow(),38);
+                tbObat.setValueAt(Diagnosis.getText(),tbObat.getSelectedRow(),39);
+-               tbObat.setValueAt(Tatalaksana.getText(),tbObat.getSelectedRow(),40);
++               tbObat.setValueAt(getPerencanaan(),tbObat.getSelectedRow(),40);
++               tbObat.setValueAt(Tatalaksana.getText(),tbObat.getSelectedRow(),41);
+                emptTeks();
+                TabRawat.setSelectedIndex(1);
+         }
+     }
+ 
+     private void simpan() {
+-        if(Sequel.menyimpantf("penilaian_medis_igd","?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'','','','','','','','','','','','','','','','','','','','','','','','',''","No.Rawat",36,new String[]{
++        if(Sequel.menyimpantf("penilaian_medis_igd","?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'','','','','','','','','','','','','','','','','','','','','','','','',''","No.Rawat",37,new String[]{
+                 TNoRw.getText(),Valid.SetTgl(TglAsuhan.getSelectedItem()+"")+" "+TglAsuhan.getSelectedItem().toString().substring(11,19),KdDokter.getText(),Anamnesis.getSelectedItem().toString(),Hubungan.getText(),
+                 KeluhanUtama.getText(),RPS.getText(),RPD.getText(),RPK.getText(),RPO.getText(),Alergi.getText(),Keadaan.getSelectedItem().toString(),GCS.getText(),Kesadaran.getSelectedItem().toString(),TD.getText(),
+                 Nadi.getText(),RR.getText(),Suhu.getText(),SPO.getText(),BB.getText(),TB.getText(),Kepala.getSelectedItem().toString(),Mata.getSelectedItem().toString(),Gigi.getSelectedItem().toString(),Leher.getSelectedItem().toString(),
+                 Thoraks.getSelectedItem().toString(),Abdomen.getSelectedItem().toString(),Genital.getSelectedItem().toString(),Ekstremitas.getSelectedItem().toString(),KetFisik.getText(),KetLokalis.getText(),EKG.getText(),
+-                Radiologi.getText(),Laborat.getText(),Diagnosis.getText(),Tatalaksana.getText()
++                Radiologi.getText(),Laborat.getText(),Diagnosis.getText(),Tatalaksana.getText(),getPerencanaan()
+             })==true){
+                 if(!Alergi.getText().equals("")){
+                     Sequel.menyimpan2("alergi_pasien","?,?",2,new String[]{TNoRM.getText(),Alergi.getText()},"no_rkm_medis=?","alergi=?",2,new String[]{Alergi.getText(),TNoRM.getText()});
+@@ -3229,7 +3354,7 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+                     Anamnesis.getSelectedItem().toString(),Hubungan.getText(),KeluhanUtama.getText(),RPS.getText(),RPD.getText(),RPK.getText(),RPO.getText(),Alergi.getText(),Keadaan.getSelectedItem().toString(),GCS.getText(),Kesadaran.getSelectedItem().toString(),
+                     TD.getText(),Nadi.getText(),RR.getText(),Suhu.getText(),SPO.getText(),BB.getText(),TB.getText(),Kepala.getSelectedItem().toString(),Mata.getSelectedItem().toString(),Gigi.getSelectedItem().toString(),Leher.getSelectedItem().toString(),
+                     Thoraks.getSelectedItem().toString(),Abdomen.getSelectedItem().toString(),Genital.getSelectedItem().toString(),Ekstremitas.getSelectedItem().toString(),KetFisik.getText(),KetLokalis.getText(),EKG.getText(),Radiologi.getText(),Laborat.getText(),
+-                    Diagnosis.getText(),Tatalaksana.getText()
++                    Diagnosis.getText(),getPerencanaan(),Tatalaksana.getText()
+                 });
+                 LCount.setText(""+tabMode.getRowCount());
+                 emptTeks();
+diff --git a/src/rekammedis/RMRiwayatPerawatan.java b/src/rekammedis/RMRiwayatPerawatan.java
+index 2722b1f43..8113f3043 100644
+--- a/src/rekammedis/RMRiwayatPerawatan.java
++++ b/src/rekammedis/RMRiwayatPerawatan.java
+@@ -10934,7 +10934,7 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
+                             "penilaian_medis_igd.rpk,penilaian_medis_igd.rpd,penilaian_medis_igd.rpo,penilaian_medis_igd.alergi,penilaian_medis_igd.keadaan,penilaian_medis_igd.gcs,penilaian_medis_igd.kesadaran,"+
+                             "penilaian_medis_igd.td,penilaian_medis_igd.nadi,penilaian_medis_igd.rr,penilaian_medis_igd.suhu,penilaian_medis_igd.spo,penilaian_medis_igd.bb,penilaian_medis_igd.tb,penilaian_medis_igd.kepala,"+
+                             "penilaian_medis_igd.mata,penilaian_medis_igd.gigi,penilaian_medis_igd.leher,penilaian_medis_igd.thoraks,penilaian_medis_igd.abdomen,penilaian_medis_igd.ekstremitas,penilaian_medis_igd.genital,"+
+-                            "penilaian_medis_igd.ket_fisik,penilaian_medis_igd.ket_lokalis,penilaian_medis_igd.ekg,penilaian_medis_igd.rad,penilaian_medis_igd.lab,penilaian_medis_igd.diagnosis,penilaian_medis_igd.tata,dokter.nm_dokter "+
++                            "penilaian_medis_igd.ket_fisik,penilaian_medis_igd.ket_lokalis,penilaian_medis_igd.ekg,penilaian_medis_igd.rad,penilaian_medis_igd.lab,penilaian_medis_igd.diagnosis,penilaian_medis_igd.perencanaan,penilaian_medis_igd.tata,dokter.nm_dokter "+
+                             "from penilaian_medis_igd inner join dokter on penilaian_medis_igd.kd_dokter=dokter.kd_dokter "+
+                             "where penilaian_medis_igd.no_rawat='"+norawat+"'").executeQuery();
+                     if(rs2.next()){
+@@ -11054,7 +11054,22 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
+                                  "</tr>").append(
+                                  "<tr>").append(
+                                     "<td valign='top'>").append(
+-                                       "VI. TATALAKSANA").append(  
++                                       "VI. KEBUTUHAN PELAYANAN").append(
++                                          "<table width='100%' border='0' align='center' cellpadding='3px' cellspacing='0px' class='tbl_form'>").append(
++                                          "<tr>").append(
++                                          "<td width='16%' border='0'>Preventif : ").append(rs2.getString("perencanaan").contains("Preventif")?"&#10003;":"-").append("</td>").append(
++                                          "<td width='16%' border='0'>Promotif : ").append(rs2.getString("perencanaan").contains("Promotif")?"&#10003;":"-").append("</td>").append(
++                                          "<td width='16%' border='0'>Kuratif : ").append(rs2.getString("perencanaan").contains("Kuratif")?"&#10003;":"-").append("</td>").append(
++                                          "<td width='18%' border='0'>Rehabilitatif : ").append(rs2.getString("perencanaan").contains("Rehabilitatif")?"&#10003;":"-").append("</td>").append(
++                                          "<td width='16%' border='0'>Intensif : ").append(rs2.getString("perencanaan").contains("Intensif")?"&#10003;":"-").append("</td>").append(
++                                          "<td width='16%' border='0'>Paliatif : ").append(rs2.getString("perencanaan").contains("Paliatif")?"&#10003;":"-").append("</td>").append(
++                                          "</tr>").append(
++                                          "</table>").append(
++                                       "</td>").append(
++                                    "</tr>").append(
++                                    "<tr>").append(
++                                       "<td valign='top'>").append(
++                                       "VII. TATALAKSANA").append(  
+                                        "<table width='100%' border='0' align='center' cellpadding='3px' cellspacing='0px' class='tbl_form'>").append(
+                                           "<tr>").append(
+                                                "<td width='100%' border='0'>").append(rs2.getString("tata").replaceAll("(\r\n|\r|\n|\n\r)","<br>")).append("</td>").append(
+-- 
+2.43.0
+

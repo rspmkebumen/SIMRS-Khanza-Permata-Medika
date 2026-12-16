@@ -14,10 +14,44 @@ Folder ini berisi bahan untuk mengirim perubahan kita ke
 Jadi jalur yang benar: **buat cabang baru dari `upstream/master`, pindahkan fitur
 ke situ (bukan sebaliknya), lalu PR per fitur.**
 
+## STATUS: sudah diport dan diverifikasi (lokal)
+
+Hasil kerja di `~/khanza-local/pr-work`, cabang `pr/permata` (19 commit di atas
+`upstream/master` bfe208ef3, 30 file, **+6.987 / −77 baris**):
+
+| Verifikasi | Hasil |
+|---|---|
+| Konflik merge | 0 (semua diselesaikan manual, tidak ada marker `<<<<<<<` tersisa) |
+| Kompilasi seluruh `src` (1.681 file, `javac 25`, `-cp lib/*`) | **74 error, sama persis dengan upstream/master** (semuanya sudah ada sebelumnya: butuh JDK/lib versi Khanza). **0 error baru** dari perubahan kita |
+| Kompilasi 22 file yang kita ubah | 0 error |
+| Line ending | dipertahankan (CRLF tetap CRLF), tidak ada reformat |
+| Patch siap kirim | `kirim/0001`–`0019` + `kirim/gabungan-semua.patch` |
+
+### Keputusan saat port (perlu diketahui)
+
+- `0010`, `0011` dibuang — isinya hapus+tulis ulang file utuh, bukan perubahan nyata.
+- `0018`, `0019` dilewati — hanya mengunci pemilihan dokter/petugas, lalu dibuka lagi
+  oleh `0022` (netral). `0022` tetap dipakai.
+- `0020` (`nbproject/project.properties`) dibuang — itu path library mesin kita.
+- `.gitignore` ikut di commit `0003`; buang saja kalau upstream tidak mau.
+- `report/rptCetakPenilaianAwalMedisIGD.jasper` **tidak** disertakan (biner hasil
+  kompilasi mesin kita). Kirim `.jrxml` saja, minta upstream mengompilasi.
+- Blok header tabel pada cetak HTML `RMPenilaianAwalMedisIGD` (kode mati di upstream
+  karena `htmlContent` dibuat ulang setelahnya) dibuang; versi upstream dipakai.
+- `DlgSalinHakAkses.KOLOM` diselaraskan: 34 kolom hak akses baru milik upstream
+  (penilaian_bishop_scor … rekap_kepatuhan_bundle_hais) disisipkan sebelum
+  `set_batas_resep` → 1.257 kolom, sama dengan model `DlgUser` (1.261 − 4).
+- `DlgCariTagihanOperasi` ditambah `import java.sql.PreparedStatement;` (kalau tidak,
+  tidak bisa dikompilasi).
+- Baris INSERT `penilaian_medis_igd` disesuaikan: 37 `?` + 25 kolom kosong mengikuti
+  25 kolom baru upstream, sementara `perencanaan` tetap kolom ke-37 (sesuai
+  `ALTER TABLE ... AFTER tata`).
+
 ## Isi folder
 
-- `patches/` — 24 commit kita (tanpa `lib/`) sebagai patch `git am`, urut kronologis.
-- `kirim/` — hasil port yang sudah diverifikasi di ruang kerja lokal (`~/khanza-local/pr-work`).
+- `kirim/` — **hasil final**: `0001`–`0019` (satu commit per fitur, bisa langsung
+  `git am -3` di atas `upstream/master`) + `gabungan-semua.patch` (diff tunggal).
+- `patches/` — patch asli dari repo Permata (bahan mentah, untuk pembanding).
 - `siapkan-cabang-pr.sh` — buat cabang dari `upstream/master` lalu terapkan patch satu per satu.
 
 Commit `0010` dan `0011` **sengaja tidak disertakan** di folder ini: keduanya
@@ -52,7 +86,7 @@ merge manual (3-way, biasanya cuma beberapa hunk).
 | 0025 Kebutuhan pelayanan (perencanaan) penilaian awal medis IGD | RMPenilaianAwalMedisIGD.{java,form}, RMRiwayatPerawatan, rptCetakPenilaianAwalMedisIGD.{jrxml,jasper}, upgrade_*.sql | +562/−34 | PORT |
 | 0026 Longgarkan `sql_mode` tanggal (MySQL/MariaDB baru) | koneksiDB | +40 | PORT — paling mudah, kirim pertama |
 
-## Hasil uji nyata (dicoba di klon upstream master 16 Des 2026, `git am -3`)
+## Hasil uji awal (sebelum port, klon upstream master 16 Des 2026, `git am -3`)
 
 Masuk otomatis tanpa konflik — bisa dikirim hampir apa adanya:
 
@@ -78,19 +112,33 @@ Catatan: `.jasper` sebaiknya **jangan** dikirim mentah. Kirim `.jrxml`, lalu min
 pemilik repo mengompilasi dengan JDK/Jaspersoft versi dia — hasil kompilasi berbeda
 biner dan selalu bentrok.
 
-## Langkah kerja (sekali di awal)
+## Ruang kerja (lokal, tanpa menyentuh repo mas-elkhanza)
 
-```bash
-cd ~/SIMRS-Khanza-Permata-Medika
-git remote add upstream https://github.com/mas-elkhanza/SIMRS-Khanza.git
-git fetch upstream master
-git switch -c upstream-master --track upstream/master   # cermin, jangan diedit
+```
+~/khanza-local/upstream.git   cermin bare repo upstream (85 MB, semua riwayat)
+~/khanza-local/pr-work        clone kerja: origin = cermin (push MATI), rspm = repo kita
 ```
 
-Sejak sekarang **semua fitur baru dibuat dari `upstream-master`**, bukan dari `main`.
-Baru setelah selesai di-merge, pindahkan ke `main` (repo Permata).
+Detail: `~/khanza-local/README.md`. Tidak ada langkah di sini yang menulis ke
+`github.com/mas-elkhanza/SIMRS-Khanza`.
 
-## Membuat cabang siap-PR
+## Memakai hasil port
+
+```bash
+cd ~/khanza-local/pr-work
+git switch pr/permata          # 19 commit siap kirim, di atas upstream/master
+git log --oneline master..HEAD
+git diff --stat master..HEAD
+```
+
+Mengulang dari nol di atas master terbaru:
+
+```bash
+git switch -c pr/ulang master
+git am -3 ~/SIMRS-Khanza-Permata-Medika/upstream-contrib/kirim/00*.patch
+```
+
+Menyiapkan cabang lain dari patch mentah (kalau perlu manual):
 
 ```bash
 ./upstream-contrib/siapkan-cabang-pr.sh pr/sqlmode   # nama cabang bebas
@@ -103,6 +151,24 @@ lalu lanjutkan script untuk patch berikutnya.
 Untuk file besar yang berubah di upstream, cara tercepat: buka versi upstream,
 cari titik sisip yang sama (biasanya blok `initComponents()` / method yang sama),
 tempel blok kita, lalu pastikan `.java` **dan** `.form` tetap sinkron.
+
+## Push: hanya ke repo kita
+
+Tujuan push satu-satunya: `git@github-rspm:rspmkebumen/SIMRS-Khanza-Permata-Medika.git`
+(remote `origin` di repo Permata, remote `rspm` di `pr-work`).
+Push ke `mas-elkhanza` sudah dimatikan di `pr-work` (`origin` pushurl = `no-push-lokal`).
+
+Catatan berat: cabang `pr/permata` dibuat di atas histori upstream, jadi kalau
+cabang itu di-push ke repo kita, GitHub akan menerima seluruh objek histori
+upstream (ratusan MB–2 GB). Kalau tujuannya hanya menyimpan hasil, `kirim/`
+(924 KB) sudah cukup dan itu yang dipakai sekarang.
+
+Kalau tetap ingin mencadangkan cabangnya:
+
+```bash
+cd ~/khanza-local/pr-work
+git push rspm pr/permata:upstream-pr/permata   # bukan ke origin!
+```
 
 ## Aturan agar PR diterima
 

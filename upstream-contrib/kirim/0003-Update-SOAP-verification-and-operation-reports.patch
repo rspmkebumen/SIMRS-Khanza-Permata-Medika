@@ -1,0 +1,1580 @@
+From be8c9ecb85b3cd446a1653bde17db5a024d9c5b7 Mon Sep 17 00:00:00 2001
+From: RokhmanCore <Nurrokhman10@icloud.com>
+Date: Fri, 20 Nov 2026 08:54:19 +0700
+Subject: [PATCH 03/19] Update SOAP verification and operation reports
+
+---
+ .gitignore                                    | 141 +++++++
+ src/bridging/QrRendererFactory.java           |   2 +-
+ src/rekammedis/EditSOAPDPJP.java              | 312 ++++++++++++++
+ .../MasterCariTemplateLaporanOperasi.java     |  11 +-
+ .../MasterTemplateLaporanOperasi.java         |   4 +-
+ src/rekammedis/RMRiwayatPerawatan.java        | 201 +++++++++
+ src/rekammedis/SoapVerifikasiDPJP.java        | 397 ++++++++++++++++++
+ src/simrskhanza/DlgRawatInap.java             | 156 ++++++-
+ src/simrskhanza/DlgRawatJalan.java            |  23 +-
+ upgrade_soap_verifikasi_dpjp.sql              |  31 ++
+ 10 files changed, 1252 insertions(+), 26 deletions(-)
+ create mode 100644 .gitignore
+ create mode 100644 src/rekammedis/EditSOAPDPJP.java
+ mode change 100755 => 100644 src/rekammedis/RMRiwayatPerawatan.java
+ create mode 100644 src/rekammedis/SoapVerifikasiDPJP.java
+ create mode 100644 upgrade_soap_verifikasi_dpjp.sql
+
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+index 000000000..37c985464
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,141 @@
++# macOS
++.DS_Store
++.AppleDouble
++.LSOverride
++
++# Java / NetBeans generated files
++/build/
++/*/build/
++/*/dist/
++/*/nbproject/private/
++/nbproject/private/
++*.class
++*.log
++
++# Local environment and credentials
++.env
++.env.*
++!.env.example
++*local-secrets*
++*credentials*
++*credential*
++*secrets*
++*.pem
++*.key
++
++# Local database dumps and patient data
++*.sql
++!upgrade_soap_verifikasi_dpjp.sql
++*.sql.gz
++*.dump
++*.bak
++*.backup
++*.ibd
++*.ibdata
++*.csv
++*.xlsx
++*.xls
++
++# Temporary files
++*.tmp
++*.swp
++*.orig
++*~
++
++# Local database settings
++**/setting/database.xml
++
++# Local logs and runtime data
++logs/
++*/logs/
++cache/
++*/cache/
++
++# Local patient records and generated documents
++/RPP*.pdf
++/RM*.pdf
++/riwayat.pdf
++/esign/file.pdf
++
++# Local runtime/cache content
++/cache/
++/*/cache/
++
++# Local cache and generated runtime data
++/cache/
++/*/cache/
++**/cache/snomed.iyem
++
++# Runtime uploads: patient documents and locally uploaded files
++/webapps/*/upload/
++/webapps/*/pages/upload/
++**/pages/upload/
++
++# Generated patient-specific PDF files
++/RPP*.pdf
++/RM*.pdf
++/riwayat.pdf
++/esign/file.pdf
++
++# NetBeans private machine-specific settings
++**/nbproject/private/
++
++# Local uploaded documents: may contain patient or hospital data
++**/pages/upload/**
++webapps/*/upload/**
++
++# Local cache and compiled output
++**/cache/**
++**/build/**
++**/dist/
++
++# Local SNOMED cache
++/cache/
++**/cache/
++
++# Additional local database and operating-system files
++*.mdb
++Thumbs.db
++
++# Local SNOMED cache
++/cache/snomed.iyem
++
++# Experimental output - review separately before publishing
++/Claude outputs/
++
++# Keep PHP application code inside upload directories,
++# but do not publish uploaded patient documents.
++!**/pages/upload/
++!**/pages/upload/*.php
++!**/pages/upload/**/*.php
++
++# Uploaded ebook documents - review before publishing
++/webapps/ebook/pages/upload/*.pdf
++
++# Large local Java runtime files - review before publishing
++/lib/rt.jar
++/lib/libjfxwebkit.dylib
++
++# macOS and Windows metadata
++.DS_Store
++Thumbs.db
++
++# Local/generated report PDFs - review before publishing
++/report/rptLembarSkriningRalan.pdf
++/report/rptPeriksaLabMB.pdf
++/report/rptPeriksaLabMB2.pdf
++
++# Generated build output - exclude recursively
++**/build/
++**/dist/
++**/target/
++**/.gradle/
++**/nbproject/private/
++
++# Exclude all generated Java build output
++**/build/**
++**/dist/**
++**/target/**
++**/cache/**
++*.class
++*.log
+diff --git a/src/bridging/QrRendererFactory.java b/src/bridging/QrRendererFactory.java
+index 683af23d9..6a9e4526e 100644
+--- a/src/bridging/QrRendererFactory.java
++++ b/src/bridging/QrRendererFactory.java
+@@ -16,7 +16,7 @@ public final class QrRendererFactory {
+ 
+     public static QrRenderer buat() {
+         try {
+-            Class<?> c = Class.forName("satusehattte.QrRendererZxing");
++            Class<?> c = Class.forName("bridging.QrRendererZxing");
+             Object o = c.getDeclaredConstructor().newInstance();
+             if (o instanceof QrRenderer) {
+                 return (QrRenderer) o;
+diff --git a/src/rekammedis/EditSOAPDPJP.java b/src/rekammedis/EditSOAPDPJP.java
+new file mode 100644
+index 000000000..38df1706a
+--- /dev/null
++++ b/src/rekammedis/EditSOAPDPJP.java
+@@ -0,0 +1,312 @@
++package rekammedis;
++
++import java.awt.BorderLayout;
++import java.awt.Dimension;
++import java.awt.Font;
++import java.awt.GridLayout;
++import java.sql.Connection;
++import java.sql.PreparedStatement;
++import java.sql.ResultSet;
++import javax.swing.BorderFactory;
++import javax.swing.JButton;
++import javax.swing.JDialog;
++import javax.swing.JLabel;
++import javax.swing.JOptionPane;
++import javax.swing.JPanel;
++import javax.swing.JScrollPane;
++import javax.swing.JTextArea;
++import javax.swing.SwingConstants;
++import javax.swing.border.EmptyBorder;
++
++public final class EditSOAPDPJP extends JDialog {
++
++    private final Connection koneksi;
++    private final String jenis, noRawat, tanggal, jam, kdDokter;
++
++    private final JTextArea keluhan = area();
++    private final JTextArea pemeriksaan = area();
++    private final JTextArea penilaian = area();
++    private final JTextArea rtl = area();
++    private final JTextArea instruksi = area();
++    private final JTextArea evaluasi = area();
++
++    private static JTextArea area() {
++        JTextArea a = new JTextArea(5, 35);
++        a.setLineWrap(true);
++        a.setWrapStyleWord(true);
++        a.setFont(new Font("SansSerif", Font.PLAIN, 14));
++        a.setBorder(new EmptyBorder(7, 8, 7, 8));
++        return a;
++    }
++
++    public EditSOAPDPJP(JDialog parent, boolean modal, Connection koneksi,
++            String jenis, String noRawat, String tanggal, String jam,
++            String kdDokter) {
++
++        super(parent, modal);
++
++        this.koneksi = koneksi;
++        this.jenis = jenis;
++        this.noRawat = noRawat;
++        this.tanggal = tanggal;
++        this.jam = jam;
++        this.kdDokter = kdDokter;
++
++        setTitle("Edit SOAP DPJP - " + jenis);
++        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
++
++        // HEADER IDENTITAS SOAP
++        JPanel header = new JPanel(new BorderLayout(5, 5));
++        header.setBorder(new EmptyBorder(12, 16, 12, 16));
++
++        JLabel judul = new JLabel("EDIT SOAP DPJP");
++        judul.setFont(new Font("SansSerif", Font.BOLD, 17));
++
++        JLabel identitas = new JLabel(
++                "No. Rawat: " + noRawat
++                + "     |     Tanggal: " + tanggal
++                + "     |     Jam: " + jam
++        );
++        identitas.setFont(new Font("SansSerif", Font.PLAIN, 13));
++
++        header.add(judul, BorderLayout.NORTH);
++        header.add(identitas, BorderLayout.SOUTH);
++
++        // FORM LANDSCAPE: 2 KOLOM X 3 BARIS
++        JPanel isi = new JPanel(new GridLayout(3, 2, 12, 12));
++        isi.setBorder(new EmptyBorder(12, 16, 12, 16));
++
++        tambah(isi, "1. Subjek / Keluhan", keluhan);
++        tambah(isi, "2. Objek / Pemeriksaan", pemeriksaan);
++        tambah(isi, "3. Asesmen / Penilaian", penilaian);
++        tambah(isi, "4. Plan / RTL", rtl);
++        tambah(isi, "5. Instruksi / Implementasi", instruksi);
++        tambah(isi, "6. Evaluasi", evaluasi);
++
++        JScrollPane scroll = new JScrollPane(isi);
++        scroll.setBorder(BorderFactory.createEmptyBorder());
++
++        // FOOTER
++        JPanel footer = new JPanel(new BorderLayout());
++        footer.setBorder(new EmptyBorder(8, 16, 12, 16));
++
++        JLabel catatan = new JLabel(
++                "<html><font color='#8A6500'>"
++                + "Perubahan pada SOAP yang sudah diverifikasi "
++                + "akan mencabut verifikasi lama dan mewajibkan verifikasi ulang."
++                + "</font></html>"
++        );
++        catatan.setFont(new Font("SansSerif", Font.PLAIN, 11));
++
++        JPanel tombol = new JPanel();
++        JButton simpan = new JButton("Simpan Perubahan");
++        JButton batal = new JButton("Batal");
++
++        simpan.setFont(new Font("SansSerif", Font.BOLD, 13));
++        batal.setFont(new Font("SansSerif", Font.PLAIN, 13));
++
++        simpan.setPreferredSize(new Dimension(165, 36));
++        batal.setPreferredSize(new Dimension(100, 36));
++
++        tombol.add(simpan);
++        tombol.add(batal);
++
++        footer.add(catatan, BorderLayout.CENTER);
++        footer.add(tombol, BorderLayout.EAST);
++
++        add(header, BorderLayout.NORTH);
++        add(scroll, BorderLayout.CENTER);
++        add(footer, BorderLayout.SOUTH);
++
++        batal.addActionListener(e -> dispose());
++        simpan.addActionListener(e -> simpan());
++
++        try {
++            if (!SoapVerifikasiDPJP.bolehVerifikasi(
++                    koneksi, jenis, noRawat, kdDokter)) {
++                throw new Exception(
++                        "Akun bukan DPJP penanggung jawab."
++                );
++            }
++
++            muat();
++
++        } catch (Exception ex) {
++            JOptionPane.showMessageDialog(
++                    parent,
++                    "Tidak dapat membuka SOAP: " + ex.getMessage(),
++                    "Peringatan",
++                    JOptionPane.WARNING_MESSAGE
++            );
++            dispose();
++            return;
++        }
++
++        setMinimumSize(new Dimension(900, 650));
++        setSize(1100, 760);
++        setLocationRelativeTo(parent);
++    }
++
++    private static void tambah(JPanel p, String label, JTextArea a) {
++        JPanel field = new JPanel(new BorderLayout(4, 6));
++
++        JLabel judul = new JLabel(label);
++        judul.setFont(new Font("SansSerif", Font.BOLD, 13));
++
++        JScrollPane scroll = new JScrollPane(a);
++        scroll.setPreferredSize(new Dimension(400, 125));
++
++        field.add(judul, BorderLayout.NORTH);
++        field.add(scroll, BorderLayout.CENTER);
++
++        p.add(field);
++    }
++
++    private String tabel() throws Exception {
++        if ("Ralan".equals(jenis)) {
++            return "pemeriksaan_ralan";
++        }
++
++        if ("Ranap".equals(jenis)) {
++            return "pemeriksaan_ranap";
++        }
++
++        throw new Exception("Jenis rawat tidak valid.");
++    }
++
++    private static String nilai(String s) {
++        return s == null ? "" : s;
++    }
++
++    private void muat() throws Exception {
++        String sql = "select keluhan,pemeriksaan,penilaian,rtl,"
++                + "instruksi,evaluasi from " + tabel()
++                + " where no_rawat=? and tgl_perawatan=? and jam_rawat=?";
++
++        try (PreparedStatement ps = koneksi.prepareStatement(sql)) {
++            ps.setString(1, noRawat);
++            ps.setString(2, tanggal);
++            ps.setString(3, jam);
++
++            try (ResultSet rs = ps.executeQuery()) {
++                if (!rs.next()) {
++                    throw new Exception("Data SOAP tidak ditemukan.");
++                }
++
++                keluhan.setText(nilai(rs.getString(1)));
++                pemeriksaan.setText(nilai(rs.getString(2)));
++                penilaian.setText(nilai(rs.getString(3)));
++                rtl.setText(nilai(rs.getString(4)));
++                instruksi.setText(nilai(rs.getString(5)));
++                evaluasi.setText(nilai(rs.getString(6)));
++            }
++        }
++    }
++
++    private void simpan() {
++        String[] v = {
++            keluhan.getText(),
++            pemeriksaan.getText(),
++            penilaian.getText(),
++            rtl.getText(),
++            instruksi.getText(),
++            evaluasi.getText()
++        };
++
++        for (String x : v) {
++            if (x.length() > 2000) {
++                JOptionPane.showMessageDialog(
++                        this,
++                        "Maksimal 2.000 karakter per kolom.",
++                        "Validasi",
++                        JOptionPane.WARNING_MESSAGE
++                );
++                return;
++            }
++        }
++
++        for (int i = 2; i < 6; i++) {
++            if (v[i].trim().isEmpty()) {
++                JOptionPane.showMessageDialog(
++                        this,
++                        "Asesmen, Plan, Instruksi, dan Evaluasi wajib diisi.",
++                        "Validasi",
++                        JOptionPane.WARNING_MESSAGE
++                );
++                return;
++            }
++        }
++
++        // KONFIRMASI SEBELUM PENYIMPANAN
++        String pesan = "<html>"
++                + "<b>Apakah Anda yakin ingin menyimpan perubahan SOAP ini?</b>"
++                + "<br><br>"
++                + "No. Rawat: " + noRawat
++                + "<br>Tanggal: " + tanggal
++                + "<br>Jam: " + jam
++                + "<br><br>"
++                + "<font color='#A06000'>"
++                + "Jika SOAP sudah diverifikasi, verifikasi lama akan dicabut "
++                + "dan harus dilakukan verifikasi ulang."
++                + "</font></html>";
++
++        int konfirmasi = JOptionPane.showConfirmDialog(
++                this,
++                pesan,
++                "Konfirmasi Perubahan SOAP",
++                JOptionPane.YES_NO_OPTION,
++                JOptionPane.QUESTION_MESSAGE
++        );
++
++        if (konfirmasi != JOptionPane.YES_OPTION) {
++            return;
++        }
++
++        // LOGIKA PENYIMPANAN ASLI TETAP DIPAKAI
++        try {
++            boolean ok = SoapVerifikasiDPJP.editSOAP(
++                    koneksi,
++                    jenis,
++                    noRawat,
++                    tanggal,
++                    jam,
++                    kdDokter,
++                    v[0],
++                    v[1],
++                    v[2],
++                    v[3],
++                    v[4],
++                    v[5]
++            );
++
++            if (ok) {
++                JOptionPane.showMessageDialog(
++                        this,
++                        "SOAP berhasil diperbarui.\n"
++                        + "Jika sebelumnya terverifikasi, verifikasi lama "
++                        + "telah dicabut dan wajib diverifikasi ulang.",
++                        "Berhasil",
++                        JOptionPane.INFORMATION_MESSAGE
++                );
++                dispose();
++
++            } else {
++                JOptionPane.showMessageDialog(
++                        this,
++                        "Tidak ada perubahan atau akun bukan DPJP "
++                        + "penanggung jawab.",
++                        "Informasi",
++                        JOptionPane.INFORMATION_MESSAGE
++                );
++            }
++
++        } catch (Exception ex) {
++            JOptionPane.showMessageDialog(
++                    this,
++                    "Gagal menyimpan SOAP: " + ex.getMessage(),
++                    "Kesalahan",
++                    JOptionPane.ERROR_MESSAGE
++            );
++        }
++    }
++}
+diff --git a/src/rekammedis/MasterCariTemplateLaporanOperasi.java b/src/rekammedis/MasterCariTemplateLaporanOperasi.java
+index 1034f862c..a989a8968 100755
+--- a/src/rekammedis/MasterCariTemplateLaporanOperasi.java
++++ b/src/rekammedis/MasterCariTemplateLaporanOperasi.java
+@@ -49,8 +49,10 @@ public final class MasterCariTemplateLaporanOperasi extends javax.swing.JDialog
+     public MasterCariTemplateLaporanOperasi(java.awt.Frame parent, boolean modal) {
+         super(parent, modal);
+         initComponents();
+-        this.setLocation(10,2);
+-        setSize(656,250);
++        // Ukuran diperbesar agar daftar template dan isi template terbaca.
++        setSize(1100,620);
++        setMinimumSize(new Dimension(900,500));
++        setLocationRelativeTo(parent);
+ 
+         Object[] row={"No.Template","Nama Operasi","Diagnosis Pre-operatif","Diagnosis Post-operatif","Jaringan di-Eksisi / -Insisi","Dikirim PA","Template Laporan Operasi"};
+         tabMode=new DefaultTableModel(null,row){
+@@ -110,8 +112,9 @@ public final class MasterCariTemplateLaporanOperasi extends javax.swing.JDialog
+         Template = new widget.TextArea();
+ 
+         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+-        setUndecorated(true);
+-        setResizable(false);
++        // Tampilkan title bar dan izinkan pengguna mengubah ukuran jendela.
++        setUndecorated(false);
++        setResizable(true);
+         addWindowListener(new java.awt.event.WindowAdapter() {
+             public void windowActivated(java.awt.event.WindowEvent evt) {
+                 formWindowActivated(evt);
+diff --git a/src/rekammedis/MasterTemplateLaporanOperasi.java b/src/rekammedis/MasterTemplateLaporanOperasi.java
+index 7b8fc8d3c..0bab3b058 100755
+--- a/src/rekammedis/MasterTemplateLaporanOperasi.java
++++ b/src/rekammedis/MasterTemplateLaporanOperasi.java
+@@ -155,7 +155,7 @@ public class MasterTemplateLaporanOperasi extends javax.swing.JDialog {
+         FormInput.setBackground(new java.awt.Color(255, 255, 255));
+         FormInput.setBorder(null);
+         FormInput.setName("FormInput"); // NOI18N
+-        FormInput.setPreferredSize(new java.awt.Dimension(700, 613));
++        FormInput.setPreferredSize(new java.awt.Dimension(1140, 700));
+         FormInput.setLayout(null);
+ 
+         label12.setText("No.Template :");
+@@ -211,7 +211,7 @@ public class MasterTemplateLaporanOperasi extends javax.swing.JDialog {
+         scrollPane2.setViewportView(Template);
+ 
+         FormInput.add(scrollPane2);
+-        scrollPane2.setBounds(16, 120, 670, 480);
++        scrollPane2.setBounds(16, 120, 1100, 550);
+ 
+         DiagnosisPostOp.setName("DiagnosisPostOp"); // NOI18N
+         DiagnosisPostOp.setPreferredSize(new java.awt.Dimension(207, 23));
+diff --git a/src/rekammedis/RMRiwayatPerawatan.java b/src/rekammedis/RMRiwayatPerawatan.java
+old mode 100755
+new mode 100644
+index 2781c4d43..d753cdd72
+--- a/src/rekammedis/RMRiwayatPerawatan.java
++++ b/src/rekammedis/RMRiwayatPerawatan.java
+@@ -181,6 +181,10 @@ public final class RMRiwayatPerawatan extends javax.swing.JDialog {
+         LoadHTMLSOAPI.setEditable(false);
+         LoadHTMLSOAPI.addHyperlinkListener(e -> {
+             if (HyperlinkEvent.EventType.ACTIVATED.equals(e.getEventType())) {
++                if (e.getDescription() != null && e.getDescription().startsWith("soapverify://")) {
++                    prosesAksiVerifikasiSOAP(e.getDescription());
++                    return;
++                }
+                 Desktop desktop = Desktop.getDesktop();
+                 try {
+                    desktop.browse(e.getURL().toURI());
+@@ -4525,6 +4529,19 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
+         R4.setSelected(true);
+     }
+ 
++    public void setRiwayatSOAP() {
++        TabRawat.setSelectedIndex(1);
++        BtnCari1ActionPerformed(null);
++    }
++
++    public void setNoRmSOAP(String norm, String nama) {
++        NoRM.setText(norm);
++        NmPasien.setText(nama);
++        isPasien();
++        TabRawat.setSelectedIndex(1);
++        BtnCari1ActionPerformed(null);
++    }
++
+     private void isPasien() {
+         try{
+             ps=koneksi.prepareStatement(
+@@ -6916,8 +6933,15 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
+                                             append("<td valign='middle' bgcolor='#FFFFF8' align='center' width='14%'>Plan</td>").
+                                             append("<td valign='middle' bgcolor='#FFFFF8' align='center' width='14%'>Inst/Impl</td>").
+                                             append("<td valign='middle' bgcolor='#FFFFF8' align='center' width='14%'>Evaluasi</td>").
++                                            append("<td valign='middle' bgcolor='#FFFFF8' align='center' width='12%'>Review &amp; Verifikasi DPJP</td>").
+                                         append("</tr>");
++                            String tanggalSoapTerakhir = "";
+                             do{
++                                String tanggalSoap = rs2.getString("tgl_perawatan");
++                                if (!tanggalSoap.equals(tanggalSoapTerakhir)) {
++                                    htmlContent.append(tampilTombolTanggalSOAP(tanggalSoap));
++                                    tanggalSoapTerakhir = tanggalSoap;
++                                }
+                                 htmlContent.append("<tr class='isi'>").
+                                                 append("<td align='center'>").append(rs2.getString("tgl_perawatan")).append("<br>").append(rs2.getString("jam_rawat")).append("</td>").
+                                                 append("<td align='center'>").append(rs2.getString("nip")).append("<br>").append(rs2.getString("nama")).append("</td>").
+@@ -6927,6 +6951,7 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
+                                                 append("<td align='left'>").append(rs2.getString("rtl").replaceAll("(\r\n|\r|\n|\n\r)","<br>")).append("</td>").
+                                                 append("<td align='left'>").append(rs2.getString("instruksi").replaceAll("(\r\n|\r|\n|\n\r)","<br>")).append("</td>").
+                                                 append("<td align='left'>").append(rs2.getString("evaluasi").replaceAll("(\r\n|\r|\n|\n\r)","<br>")).append("</td>").
++                                                append("<td align='center'>").append(tampilVerifikasiSOAP("Ralan", rs.getString("no_rawat"), rs2.getString("tgl_perawatan"), rs2.getString("jam_rawat"))).append("</td>").
+                                             append("</tr>");
+                             }while(rs2.next());
+                         }       
+@@ -6965,8 +6990,15 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
+                                             append("<td valign='middle' bgcolor='#FFFFF8' align='center' width='14%'>Plan</td>").
+                                             append("<td valign='middle' bgcolor='#FFFFF8' align='center' width='14%'>Inst/Impl</td>").
+                                             append("<td valign='middle' bgcolor='#FFFFF8' align='center' width='14%'>Evaluasi</td>").
++                                            append("<td valign='middle' bgcolor='#FFFFF8' align='center' width='12%'>Review &amp; Verifikasi DPJP</td>").
+                                         append("</tr>");
++                            String tanggalSoapTerakhir = "";
+                             do{
++                                String tanggalSoap = rs2.getString("tgl_perawatan");
++                                if (!tanggalSoap.equals(tanggalSoapTerakhir)) {
++                                    htmlContent.append(tampilTombolTanggalSOAP(tanggalSoap));
++                                    tanggalSoapTerakhir = tanggalSoap;
++                                }
+                                 htmlContent.append("<tr class='isi'>").
+                                                 append("<td align='center'>").append(rs2.getString("tgl_perawatan")).append("<br>").append(rs2.getString("jam_rawat")).append("</td>").
+                                                 append("<td align='center'>").append(rs2.getString("nip")).append("<br>").append(rs2.getString("nama")).append("</td>").
+@@ -6976,6 +7008,7 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
+                                                 append("<td align='left'>").append(rs2.getString("rtl").replaceAll("(\r\n|\r|\n|\n\r)","<br>")).append("</td>").
+                                                 append("<td align='left'>").append(rs2.getString("instruksi").replaceAll("(\r\n|\r|\n|\n\r)","<br>")).append("</td>").
+                                                 append("<td align='left'>").append(rs2.getString("evaluasi").replaceAll("(\r\n|\r|\n|\n\r)","<br>")).append("</td>").
++                                                append("<td align='center'>").append(tampilVerifikasiSOAP("Ranap", rs2.getString("no_rawat"), rs2.getString("tgl_perawatan"), rs2.getString("jam_rawat"))).append("</td>").
+                                             append("</tr>");
+                             }while(rs2.next());
+                         }       
+@@ -7119,6 +7152,174 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
+         } 
+     }
+ 
++    private void prosesAksiVerifikasiSOAP(String link) {
++        try {
++            URI uri = new URI(link);
++            java.util.Map<String,String> nilai = new java.util.HashMap<String,String>();
++            String query = uri.getRawQuery();
++            if (query != null) for (String bagian : query.split("&")) {
++                String[] pasangan = bagian.split("=", 2);
++                nilai.put(java.net.URLDecoder.decode(pasangan[0], "UTF-8"),
++                        pasangan.length > 1 ? java.net.URLDecoder.decode(pasangan[1], "UTF-8") : "");
++            }
++            String aksi = nilai.get("aksi"), jenis = nilai.get("jenis"), noRawat = nilai.get("rawat");
++            String tanggal = nilai.get("tgl"), jam = nilai.get("jam"), alasan = "";
++            if ("edit".equals(aksi)) {
++                if (!SoapVerifikasiDPJP.bolehVerifikasi(koneksi, jenis, noRawat, akses.getkode())) {
++                    JOptionPane.showMessageDialog(this, "Hanya DPJP penanggung jawab yang boleh mengedit SOAP.");
++                    return;
++                }
++                new EditSOAPDPJP(this, true, koneksi, jenis, noRawat, tanggal, jam, akses.getkode()).setVisible(true);
++                tampilSoapi();
++                return;
++            }
++            boolean cabut = "cabut".equals(aksi) || "cabutTanggal".equals(aksi) || "cabutSemuaTanggal".equals(aksi);
++            if (cabut) {
++                javax.swing.JTextArea area = new javax.swing.JTextArea(3, 32);
++                int jawab = JOptionPane.showConfirmDialog(this, new Object[]{"Konfirmasi pencabutan verifikasi SOAP. Isi alasan:", area},
++                        "Cabut Verifikasi SOAP", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
++                if (jawab != JOptionPane.OK_OPTION) return;
++                alasan = area.getText().trim();
++                if (alasan.isEmpty()) {
++                    JOptionPane.showMessageDialog(this, "Alasan pencabutan wajib diisi.");
++                    return;
++                }
++            }
++            // KONFIRMASI SEBELUM VERIFIKASI SOAP
++            boolean prosesVerifikasi = "verifikasi".equals(aksi)
++                    || "verifikasiTanggal".equals(aksi)
++                    || "verifikasiSemuaTanggal".equals(aksi);
++
++            if (prosesVerifikasi) {
++                String pesanKonfirmasi;
++
++                if ("verifikasiSemuaTanggal".equals(aksi)) {
++                    pesanKonfirmasi = "<html><b>Apakah Anda yakin ingin "
++                            + "memverifikasi semua SOAP pada tanggal "
++                            + tanggal + "?</b><br><br>"
++                            + "Sistem akan memverifikasi seluruh SOAP "
++                            + "yang menjadi tanggung jawab DPJP Anda."
++                            + "</html>";
++                } else if ("verifikasiTanggal".equals(aksi)) {
++                    pesanKonfirmasi = "<html><b>Apakah Anda yakin ingin "
++                            + "memverifikasi SOAP pada tanggal "
++                            + tanggal + "?</b><br><br>"
++                            + "Jenis Rawat: " + jenis
++                            + "<br>No. Rawat: " + noRawat
++                            + "</html>";
++                } else {
++                    pesanKonfirmasi = "<html><b>Apakah Anda yakin ingin "
++                            + "memverifikasi SOAP ini?</b><br><br>"
++                            + "Jenis Rawat: " + jenis
++                            + "<br>No. Rawat: " + noRawat
++                            + "<br>Tanggal: " + tanggal
++                            + "<br>Jam: " + jam
++                            + "</html>";
++                }
++
++                int konfirmasi = JOptionPane.showConfirmDialog(
++                        this,
++                        pesanKonfirmasi,
++                        "Konfirmasi Verifikasi SOAP",
++                        JOptionPane.YES_NO_OPTION,
++                        JOptionPane.QUESTION_MESSAGE
++                );
++
++                if (konfirmasi != JOptionPane.YES_OPTION) {
++                    return;
++                }
++            }
++
++            int jumlah;
++            if ("verifikasiSemuaTanggal".equals(aksi)) {
++                jumlah = SoapVerifikasiDPJP.verifikasiTanggal(koneksi, "Ralan", "", tanggal, akses.getkode())
++                        + SoapVerifikasiDPJP.verifikasiTanggal(koneksi, "Ranap", "", tanggal, akses.getkode());
++            } else if ("cabutSemuaTanggal".equals(aksi)) {
++                jumlah = SoapVerifikasiDPJP.cabutTanggal(koneksi, "Ralan", "", tanggal, akses.getkode(), alasan)
++                        + SoapVerifikasiDPJP.cabutTanggal(koneksi, "Ranap", "", tanggal, akses.getkode(), alasan);
++            } else if ("verifikasiTanggal".equals(aksi)) {
++                jumlah = SoapVerifikasiDPJP.verifikasiTanggal(koneksi, jenis, noRawat, tanggal, akses.getkode());
++            } else if ("cabutTanggal".equals(aksi)) {
++                jumlah = SoapVerifikasiDPJP.cabutTanggal(koneksi, jenis, noRawat, tanggal, akses.getkode(), alasan);
++            } else if ("cabut".equals(aksi)) {
++                jumlah = SoapVerifikasiDPJP.cabutSatu(koneksi, jenis, noRawat, tanggal, jam, akses.getkode(), alasan) ? 1 : 0;
++            } else {
++                jumlah = SoapVerifikasiDPJP.verifikasiSatu(koneksi, jenis, noRawat, tanggal, jam, akses.getkode()) ? 1 : 0;
++            }
++            JOptionPane.showMessageDialog(this, jumlah > 0 ? "Proses verifikasi SOAP selesai." :
++                    "Tidak ada SOAP yang dapat diproses. Pastikan Anda DPJP yang bertanggung jawab.");
++            tampilSoapi();
++        } catch (Exception ex) {
++            JOptionPane.showMessageDialog(this, "Proses verifikasi SOAP gagal: " + ex.getMessage());
++        }
++    }
++
++    private String linkVerifikasiSOAP(String aksi, String jenis, String noRawat, String tanggal, String jam) {
++        try {
++            return "soapverify://aksi?aksi=" + java.net.URLEncoder.encode(aksi, "UTF-8")
++                    + "&jenis=" + java.net.URLEncoder.encode(jenis, "UTF-8")
++                    + "&rawat=" + java.net.URLEncoder.encode(noRawat, "UTF-8")
++                    + "&tgl=" + java.net.URLEncoder.encode(tanggal, "UTF-8")
++                    + "&jam=" + java.net.URLEncoder.encode(jam == null ? "" : jam, "UTF-8");
++        } catch (Exception ex) { return "#"; }
++    }
++
++    private String tampilTombolTanggalSOAP(String tanggal) {
++        StringBuilder hasil = new StringBuilder("<tr><td colspan='9' align='left'>");
++        try {
++            int[] jumlah = SoapVerifikasiDPJP.hitungStatusTanggal(koneksi, tanggal, akses.getkode());
++            if (jumlah[0] > 0) {
++                hasil.append("<a href='").append(linkVerifikasiSOAP("verifikasiSemuaTanggal", "", "", tanggal, ""))
++                        .append("'><b style='background:#55a84f;color:white;padding:3px'>Verifikasi Semua SOAP di Tanggal : (")
++                        .append(tanggal).append(")</b></a> &nbsp; ");
++            }
++            if (jumlah[1] > 0) {
++                hasil.append("<a href='").append(linkVerifikasiSOAP("cabutSemuaTanggal", "", "", tanggal, ""))
++                        .append("'><b style='background:#d9534f;color:white;padding:3px'>Hapus Semua Verifikasi di Tanggal : (")
++                        .append(tanggal).append(")</b></a> &nbsp; ");
++            }
++            if (jumlah[0] == 0 && jumlah[1] == 0) {
++                hasil.append("<b title='Akun ").append(akses.getkode())
++                        .append(" bukan DPJP yang bertanggung jawab pada tanggal ini' style='background:#b9d8b6;color:white;padding:3px'>")
++                        .append("Verifikasi Semua SOAP di Tanggal : (").append(tanggal).append(")</b> ")
++                        .append("<b style='background:#e7b0ad;color:white;padding:3px'>Hapus Semua Verifikasi di Tanggal : (")
++                        .append(tanggal).append(")</b> <font color='gray'>Akun login bukan DPJP</font>");
++            }
++        } catch (Exception ex) {
++            hasil.append("<font color='red'>Status verifikasi tanggal tidak dapat dibaca</font>");
++        }
++        return hasil.append("</td></tr>").toString();
++    }
++
++    private String tampilVerifikasiSOAP(String jenis, String noRawat, String tanggal, String jam) {
++        try {
++            boolean dpjpLogin = SoapVerifikasiDPJP.bolehVerifikasi(koneksi, jenis, noRawat, akses.getkode());
++            SoapVerifikasiDPJP.DataVerifikasi data = SoapVerifikasiDPJP.cari(koneksi, jenis, noRawat, tanggal, jam);
++            if (data == null) {
++                return (dpjpLogin ? "<a href='" + linkVerifikasiSOAP("verifikasi", jenis, noRawat, tanggal, jam)
++                        + "'><b style='background:#55a84f;color:white;padding:3px'>Verifikasi</b></a>" :
++                        "<b title='Akun " + akses.getkode() + " bukan DPJP yang bertanggung jawab pada SOAP ini' style='background:#b9d8b6;color:white;padding:3px'>Verifikasi</b><br><font color='gray'>Login bukan DPJP</font>")
++                        + (dpjpLogin ? "<br><a href='" + linkVerifikasiSOAP("edit", jenis, noRawat, tanggal, jam)
++                        + "'><b style='background:#2878b8;color:white;padding:3px'>Edit SOAP</b></a>" : "");
++            }
++            String host = "http://" + koneksiDB.HOSTHYBRIDWEB() + ":" + koneksiDB.PORTWEB() + "/"
++                    + koneksiDB.HYBRIDWEB() + "/penggajian/";
++            try {
++                get = new GetMethod(host + "generateqrcode.php?kodedokter=" + data.kodeDokter.replace(" ", "_"));
++                http.executeMethod(get);
++            } finally { if (get != null) get.releaseConnection(); }
++            String nama = data.namaDokter == null ? data.kodeDokter : data.namaDokter;
++            return "<img width='90' height='90' src='" + host + "temp/" + data.kodeDokter + ".png'/><br>"
++                    + nama + "<br>" + data.waktu + (dpjpLogin ? "<br><a href='"
++                    + linkVerifikasiSOAP("cabut", jenis, noRawat, tanggal, jam)
++                    + "'><b style='background:#d9534f;color:white;padding:3px'>Hapus Verifikasi</b></a>" : "")
++                    + (dpjpLogin ? "<br><a href='" + linkVerifikasiSOAP("edit", jenis, noRawat, tanggal, jam)
++                    + "'><b style='background:#2878b8;color:white;padding:3px'>Edit SOAP</b></a>" : "");
++        } catch (Exception ex) {
++            return "<font color='red'>Status verifikasi belum tersedia</font>";
++        }
++    }
++
+     private void tampilPembelian() {
+         try{
+             htmlContent = new StringBuilder();
+diff --git a/src/rekammedis/SoapVerifikasiDPJP.java b/src/rekammedis/SoapVerifikasiDPJP.java
+new file mode 100644
+index 000000000..b2a57bdc2
+--- /dev/null
++++ b/src/rekammedis/SoapVerifikasiDPJP.java
+@@ -0,0 +1,397 @@
++package rekammedis;
++
++import java.sql.Connection;
++import java.sql.PreparedStatement;
++import java.sql.ResultSet;
++import java.sql.SQLException;
++import java.util.ArrayList;
++import java.util.List;
++
++/** Operasi verifikasi SOAP yang selalu memeriksa ulang kewenangan DPJP di database. */
++public final class SoapVerifikasiDPJP {
++    public static final class DataVerifikasi {
++        public final String kodeDokter;
++        public final String namaDokter;
++        public final String waktu;
++        DataVerifikasi(String kodeDokter, String namaDokter, String waktu) {
++            this.kodeDokter = kodeDokter;
++            this.namaDokter = namaDokter;
++            this.waktu = waktu;
++        }
++    }
++
++
++    /** Informasi status terakhir verifikasi SOAP untuk tampilan baca. */
++    public static final class DataStatus {
++        public final String status;
++        public final String kodeDokter;
++        public final String namaDokter;
++        public final String waktu;
++
++        DataStatus(String status, String kodeDokter, String namaDokter, String waktu) {
++            this.status = status;
++            this.kodeDokter = kodeDokter;
++            this.namaDokter = namaDokter;
++            this.waktu = waktu;
++        }
++    }
++
++    /** Membaca status terakhir tanpa mengubah data atau kewenangan DPJP. */
++    public static DataStatus cariStatus(Connection koneksi, String jenis,
++            String noRawat, String tanggal, String jam) throws SQLException {
++        String sql = "select v.status,v.kd_dokter,d.nm_dokter,"
++                + "date_format(v.waktu_verifikasi,'%Y-%m-%d %H:%i:%s') waktu "
++                + "from soap_verifikasi_dpjp v "
++                + "left join dokter d on d.kd_dokter=v.kd_dokter "
++                + "where v.jenis_rawat=? and v.no_rawat=? "
++                + "and v.tgl_perawatan=? and v.jam_rawat=?";
++        try (PreparedStatement ps = koneksi.prepareStatement(sql)) {
++            ps.setString(1, jenis);
++            ps.setString(2, noRawat);
++            ps.setString(3, tanggal);
++            ps.setString(4, jam);
++            try (ResultSet rs = ps.executeQuery()) {
++                return rs.next() ? new DataStatus(
++                        rs.getString("status"),
++                        rs.getString("kd_dokter"),
++                        rs.getString("nm_dokter"),
++                        rs.getString("waktu")) : null;
++            }
++        }
++    }
++
++    private SoapVerifikasiDPJP() { }
++
++    static boolean bolehVerifikasi(Connection koneksi, String jenis, String noRawat, String kdDokter) throws SQLException {
++        return dpjpBertanggungJawab(koneksi, jenis, noRawat, kdDokter);
++    }
++
++    static boolean bolehVerifikasiTanggal(Connection koneksi, String tanggal, String kdDokter) throws SQLException {
++        String sql = "select 1 from pemeriksaan_ralan p inner join reg_periksa r on r.no_rawat=p.no_rawat "
++                + "where p.tgl_perawatan=? and r.kd_dokter=? union all "
++                + "select 1 from pemeriksaan_ranap p inner join dpjp_ranap d on d.no_rawat=p.no_rawat "
++                + "where p.tgl_perawatan=? and d.kd_dokter=? limit 1";
++        try (PreparedStatement ps = koneksi.prepareStatement(sql)) {
++            ps.setString(1, tanggal); ps.setString(2, kdDokter); ps.setString(3, tanggal); ps.setString(4, kdDokter);
++            try (ResultSet rs = ps.executeQuery()) { return rs.next(); }
++        }
++    }
++
++    static int[] hitungStatusTanggal(Connection koneksi, String tanggal, String kdDokter) throws SQLException {
++        String sql = "select sum(case when v.status='Aktif' then 0 else 1 end) belum, "
++                + "sum(case when v.status='Aktif' then 1 else 0 end) sudah from ("
++                + "select 'Ralan' jenis,p.no_rawat,p.tgl_perawatan,p.jam_rawat from pemeriksaan_ralan p "
++                + "inner join reg_periksa r on r.no_rawat=p.no_rawat where p.tgl_perawatan=? and r.kd_dokter=? "
++                + "union all select 'Ranap' jenis,p.no_rawat,p.tgl_perawatan,p.jam_rawat from pemeriksaan_ranap p "
++                + "inner join dpjp_ranap d on d.no_rawat=p.no_rawat where p.tgl_perawatan=? and d.kd_dokter=?"
++                + ") s left join soap_verifikasi_dpjp v on v.jenis_rawat=s.jenis and v.no_rawat=s.no_rawat "
++                + "and v.tgl_perawatan=s.tgl_perawatan and v.jam_rawat=s.jam_rawat";
++        try (PreparedStatement ps = koneksi.prepareStatement(sql)) {
++            ps.setString(1, tanggal); ps.setString(2, kdDokter); ps.setString(3, tanggal); ps.setString(4, kdDokter);
++            try (ResultSet rs = ps.executeQuery()) {
++                if (rs.next()) return new int[]{rs.getInt("belum"), rs.getInt("sudah")};
++            }
++        }
++        return new int[]{0, 0};
++    }
++
++    public static DataVerifikasi cari(Connection koneksi, String jenis, String noRawat, String tanggal, String jam) throws SQLException {
++        String sql = "select v.kd_dokter,d.nm_dokter,date_format(v.waktu_verifikasi,'%Y-%m-%d %H:%i:%s') waktu "
++                + "from soap_verifikasi_dpjp v left join dokter d on d.kd_dokter=v.kd_dokter "
++                + "where v.jenis_rawat=? and v.no_rawat=? and v.tgl_perawatan=? and v.jam_rawat=? and v.status='Aktif'";
++        try (PreparedStatement ps = koneksi.prepareStatement(sql)) {
++            ps.setString(1, jenis); ps.setString(2, noRawat); ps.setString(3, tanggal); ps.setString(4, jam);
++            try (ResultSet rs = ps.executeQuery()) {
++                return rs.next() ? new DataVerifikasi(rs.getString("kd_dokter"), rs.getString("nm_dokter"), rs.getString("waktu")) : null;
++            }
++        }
++    }
++
++    static int verifikasiTanggal(Connection koneksi, String jenis, String noRawat, String tanggal, String kdDokter) throws SQLException {
++        return ubahTanggal(koneksi, jenis, noRawat, tanggal, kdDokter, true, "");
++    }
++
++    static int cabutTanggal(Connection koneksi, String jenis, String noRawat, String tanggal, String kdDokter, String alasan) throws SQLException {
++        return ubahTanggal(koneksi, jenis, noRawat, tanggal, kdDokter, false, alasan);
++    }
++
++    static boolean verifikasiSatu(Connection koneksi, String jenis, String noRawat, String tanggal, String jam, String kdDokter) throws SQLException {
++        return ubahSatu(koneksi, jenis, noRawat, tanggal, jam, kdDokter, true, "");
++    }
++
++    static boolean cabutSatu(Connection koneksi, String jenis, String noRawat, String tanggal, String jam, String kdDokter, String alasan) throws SQLException {
++        return ubahSatu(koneksi, jenis, noRawat, tanggal, jam, kdDokter, false, alasan);
++    }
++
++    private static int ubahTanggal(Connection koneksi, String jenis, String noRawat, String tanggal,
++            String kdDokter, boolean verifikasi, String alasan) throws SQLException {
++        boolean autoCommit = koneksi.getAutoCommit();
++        koneksi.setAutoCommit(false);
++        int jumlah = 0;
++        try {
++            String tabel = "Ralan".equals(jenis) ? "pemeriksaan_ralan" : "pemeriksaan_ranap";
++            String sql = "select no_rawat,tgl_perawatan,jam_rawat from " + tabel + " where tgl_perawatan=?"
++                    + ((noRawat == null || noRawat.trim().isEmpty()) ? "" : " and no_rawat=?")
++                    + " order by no_rawat,jam_rawat";
++            List<String[]> kunci = new ArrayList<String[]>();
++            try (PreparedStatement ps = koneksi.prepareStatement(sql)) {
++                ps.setString(1, tanggal);
++                if (noRawat != null && !noRawat.trim().isEmpty()) ps.setString(2, noRawat);
++                try (ResultSet rs = ps.executeQuery()) {
++                    while (rs.next()) kunci.add(new String[]{rs.getString(1), rs.getString(2), rs.getString(3)});
++                }
++            }
++            for (String[] k : kunci) {
++                if (ubahSatuDalamTransaksi(koneksi, jenis, k[0], k[1], k[2], kdDokter, verifikasi, alasan)) jumlah++;
++            }
++            koneksi.commit();
++            return jumlah;
++        } catch (SQLException e) {
++            koneksi.rollback(); throw e;
++        } finally {
++            koneksi.setAutoCommit(autoCommit);
++        }
++    }
++
++    private static boolean ubahSatu(Connection koneksi, String jenis, String noRawat, String tanggal,
++            String jam, String kdDokter, boolean verifikasi, String alasan) throws SQLException {
++        boolean autoCommit = koneksi.getAutoCommit();
++        koneksi.setAutoCommit(false);
++        try {
++            boolean berubah = ubahSatuDalamTransaksi(koneksi, jenis, noRawat, tanggal, jam, kdDokter, verifikasi, alasan);
++            koneksi.commit();
++            return berubah;
++        } catch (SQLException e) {
++            koneksi.rollback(); throw e;
++        } finally {
++            koneksi.setAutoCommit(autoCommit);
++        }
++    }
++
++    private static boolean ubahSatuDalamTransaksi(Connection koneksi, String jenis, String noRawat,
++            String tanggal, String jam, String kdDokter, boolean verifikasi, String alasan) throws SQLException {
++        if (!dpjpBertanggungJawab(koneksi, jenis, noRawat, kdDokter)) return false;
++        String sql = "select 1 from " + ("Ralan".equals(jenis) ? "pemeriksaan_ralan" : "pemeriksaan_ranap")
++                + " where no_rawat=? and tgl_perawatan=? and jam_rawat=? for update";
++        try (PreparedStatement ps = koneksi.prepareStatement(sql)) {
++            ps.setString(1, noRawat); ps.setString(2, tanggal); ps.setString(3, jam);
++            try (ResultSet rs = ps.executeQuery()) { if (!rs.next()) return false; }
++        }
++        try (PreparedStatement ps = koneksi.prepareStatement("select status from soap_verifikasi_dpjp where jenis_rawat=? and no_rawat=? and tgl_perawatan=? and jam_rawat=? for update")) {
++            ps.setString(1, jenis); ps.setString(2, noRawat); ps.setString(3, tanggal); ps.setString(4, jam);
++            try (ResultSet rs = ps.executeQuery()) {
++                if (verifikasi && rs.next() && "Aktif".equals(rs.getString(1))) return false;
++                if (!verifikasi && (!rs.next() || !"Aktif".equals(rs.getString(1)))) return false;
++            }
++        }
++        String statusBaru = verifikasi ? "Aktif" : "Dicabut";
++        String sqlStatus = "insert into soap_verifikasi_dpjp(jenis_rawat,no_rawat,tgl_perawatan,jam_rawat,kd_dokter,waktu_verifikasi,status,waktu_perubahan) "
++                + "values(?,?,?,?,?,now(),?,now()) on duplicate key update kd_dokter=values(kd_dokter),"
++                + "waktu_verifikasi=if(values(status)='Aktif',now(),waktu_verifikasi),status=values(status),waktu_perubahan=now()";
++        try (PreparedStatement ps = koneksi.prepareStatement(sqlStatus)) {
++            ps.setString(1, jenis); ps.setString(2, noRawat); ps.setString(3, tanggal); ps.setString(4, jam);
++            ps.setString(5, kdDokter); ps.setString(6, statusBaru); ps.executeUpdate();
++        }
++        try (PreparedStatement ps = koneksi.prepareStatement("insert into soap_verifikasi_dpjp_audit(jenis_rawat,no_rawat,tgl_perawatan,jam_rawat,aksi,kd_dokter,waktu,alasan) values(?,?,?,?,?,?,now(),?)")) {
++            ps.setString(1, jenis); ps.setString(2, noRawat); ps.setString(3, tanggal); ps.setString(4, jam);
++            ps.setString(5, verifikasi ? "Verifikasi" : "Pencabutan"); ps.setString(6, kdDokter);
++            ps.setString(7, alasan == null ? "" : alasan.trim()); ps.executeUpdate();
++        }
++        return true;
++    }
++
++    private static boolean dpjpBertanggungJawab(Connection koneksi, String jenis, String noRawat, String kdDokter) throws SQLException {
++        String sql = "Ralan".equals(jenis)
++                ? "select 1 from reg_periksa where no_rawat=? and kd_dokter=?"
++                : "select 1 from dpjp_ranap where no_rawat=? and kd_dokter=?";
++        try (PreparedStatement ps = koneksi.prepareStatement(sql)) {
++            ps.setString(1, noRawat); ps.setString(2, kdDokter);
++            try (ResultSet rs = ps.executeQuery()) { return rs.next(); }
++        }
++    }
++
++
++    /** Edit SOAP dan cabut verifikasi lama dalam satu transaksi. */
++    static boolean editSOAP(Connection koneksi, String jenis, String noRawat,
++            String tanggal, String jam, String kdDokter, String keluhan,
++            String pemeriksaan, String penilaian, String rtl,
++            String instruksi, String evaluasi) throws SQLException {
++
++        if (!"Ralan".equals(jenis) && !"Ranap".equals(jenis))
++            throw new SQLException("Jenis rawat tidak valid.");
++
++        String tabel = "Ralan".equals(jenis)
++                ? "pemeriksaan_ralan" : "pemeriksaan_ranap";
++
++        boolean autoCommit = koneksi.getAutoCommit();
++        koneksi.setAutoCommit(false);
++        boolean berhasil = false;
++
++        try {
++            String[] lama = new String[6];
++
++            String baca = "select keluhan,pemeriksaan,penilaian,rtl,instruksi,evaluasi "
++                    + "from " + tabel
++                    + " where no_rawat=? and tgl_perawatan=? and jam_rawat=? for update";
++
++            try (PreparedStatement ps = koneksi.prepareStatement(baca)) {
++                ps.setString(1, noRawat);
++                ps.setString(2, tanggal);
++                ps.setString(3, jam);
++
++                try (ResultSet rs = ps.executeQuery()) {
++                    if (!rs.next())
++                        throw new SQLException("Data SOAP tidak ditemukan.");
++
++                    for (int i = 0; i < 6; i++)
++                        lama[i] = rs.getString(i + 1);
++                }
++            }
++
++            // Periksa ulang kewenangan DPJP setelah baris SOAP dikunci.
++            if (!dpjpBertanggungJawab(koneksi, jenis, noRawat, kdDokter))
++                throw new SQLException("Akun bukan DPJP penanggung jawab.");
++
++            String[] baru = {
++                keluhan == null ? "" : keluhan,
++                pemeriksaan == null ? "" : pemeriksaan,
++                penilaian == null ? "" : penilaian,
++                rtl == null ? "" : rtl,
++                instruksi == null ? "" : instruksi,
++                evaluasi == null ? "" : evaluasi
++            };
++
++            for (String v : baru) {
++                if (v.length() > 2000)
++                    throw new SQLException("Maksimal 2.000 karakter per kolom.");
++            }
++
++            for (int i = 2; i < 6; i++) {
++                if (baru[i].trim().isEmpty())
++                    throw new SQLException(
++                        "Asesmen, Plan, Instruksi, dan Evaluasi wajib diisi.");
++            }
++
++            boolean sama = true;
++            for (int i = 0; i < 6; i++) {
++                if (!java.util.Objects.equals(lama[i], baru[i])) {
++                    sama = false;
++                    break;
++                }
++            }
++
++            if (sama) {
++                koneksi.commit();
++                return false;
++            }
++
++            String update = "update " + tabel
++                    + " set keluhan=?,pemeriksaan=?,penilaian=?,rtl=?,instruksi=?,evaluasi=? "
++                    + "where no_rawat=? and tgl_perawatan=? and jam_rawat=?";
++
++            try (PreparedStatement ps = koneksi.prepareStatement(update)) {
++                for (int i = 0; i < 6; i++)
++                    ps.setString(i + 1, baru[i]);
++
++                ps.setString(7, noRawat);
++                ps.setString(8, tanggal);
++                ps.setString(9, jam);
++
++                if (ps.executeUpdate() != 1)
++                    throw new SQLException("Update SOAP gagal.");
++            }
++
++            String bacaStatus = "select status from soap_verifikasi_dpjp "
++                    + "where jenis_rawat=? and no_rawat=? "
++                    + "and tgl_perawatan=? and jam_rawat=? for update";
++
++            try (PreparedStatement ps = koneksi.prepareStatement(bacaStatus)) {
++                ps.setString(1, jenis);
++                ps.setString(2, noRawat);
++                ps.setString(3, tanggal);
++                ps.setString(4, jam);
++
++                try (ResultSet rs = ps.executeQuery()) {
++                    if (rs.next() && "Aktif".equals(rs.getString(1))) {
++
++                        String cabut = "update soap_verifikasi_dpjp "
++                                + "set status='Dicabut',waktu_perubahan=now() "
++                                + "where jenis_rawat=? and no_rawat=? "
++                                + "and tgl_perawatan=? and jam_rawat=? "
++                                + "and status='Aktif'";
++
++                        try (PreparedStatement up = koneksi.prepareStatement(cabut)) {
++                            up.setString(1, jenis);
++                            up.setString(2, noRawat);
++                            up.setString(3, tanggal);
++                            up.setString(4, jam);
++
++                            if (up.executeUpdate() != 1)
++                                throw new SQLException("Pencabutan verifikasi gagal.");
++                        }
++
++                        String audit = "insert into soap_verifikasi_dpjp_audit "
++                                + "(jenis_rawat,no_rawat,tgl_perawatan,jam_rawat,"
++                                + "aksi,kd_dokter,waktu,alasan) "
++                                + "values(?,?,?,?,?,?,now(),?)";
++
++                        try (PreparedStatement au = koneksi.prepareStatement(audit)) {
++                            au.setString(1, jenis);
++                            au.setString(2, noRawat);
++                            au.setString(3, tanggal);
++                            au.setString(4, jam);
++                            au.setString(5, "Pencabutan");
++                            au.setString(6, kdDokter);
++                            au.setString(7, "SOAP diubah; wajib verifikasi ulang");
++                            au.executeUpdate();
++                        }
++                    }
++                }
++            }
++
++            koneksi.commit();
++            berhasil = true;
++
++        } catch (SQLException ex) {
++            koneksi.rollback();
++            throw ex;
++        } finally {
++            koneksi.setAutoCommit(autoCommit);
++        }
++
++        // Catat aktivitas setelah transaksi SOAP berhasil.
++        // Isi klinis SOAP tidak pernah dimasukkan ke trackersql.
++        if (berhasil) {
++            catatAktivitasEditSOAP(jenis, noRawat, tanggal, jam);
++        }
++
++        return berhasil;
++    }
++
++    private static void catatAktivitasEditSOAP(
++            String jenis, String noRawat, String tanggal, String jam) {
++
++        if (!"yes".equals(fungsi.koneksiDB.AKTIFKANTRACKSQL()))
++            return;
++
++        String aktivitas = fungsi.akses.getalamatip()
++                + " EDIT SOAP DPJP jenis=" + jenis
++                + " no_rawat=" + noRawat
++                + " tanggal=" + tanggal
++                + " jam=" + jam;
++
++        String sql = "insert into trackersql values(now(),?,?)";
++
++        try (Connection logKoneksi = fungsi.koneksiDB.condb();
++             PreparedStatement ps = logKoneksi.prepareStatement(sql)) {
++
++            ps.setString(1, aktivitas);
++            ps.setString(2, fungsi.akses.getkode());
++            ps.executeUpdate();
++
++        } catch (Exception ex) {
++            System.out.println("Gagal mencatat aktivitas Edit SOAP: " + ex);
++        }
++    }
++
++}
+diff --git a/src/simrskhanza/DlgRawatInap.java b/src/simrskhanza/DlgRawatInap.java
+index 797d2077b..9fa9017ff 100644
+--- a/src/simrskhanza/DlgRawatInap.java
++++ b/src/simrskhanza/DlgRawatInap.java
+@@ -474,7 +474,7 @@ public final class DlgRawatInap extends javax.swing.JDialog {
+         tabModePemeriksaan=new DefaultTableModel(null,new Object[]{
+             "P","No.Rawat","No.R.M.","Nama Pasien","Tgl.Rawat","Jam","Suhu(C)","Tensi","Nadi(/menit)",
+             "Respirasi(/menit)","Tinggi(Cm)","Berat(Kg)","SpO2(%)","GCS(E,V,M)","Kesadaran","Subjek","Objek","Alergi","Asesmen","Plan",
+-            "Inst/Impl","Evaluasi","NIP","Dokter/Paramedis","Profesi/Jabatan"}){
++            "Inst/Impl","Evaluasi","NIP","Dokter/Paramedis","Profesi/Jabatan","StatusVerifikasi"}){
+              @Override public boolean isCellEditable(int rowIndex, int colIndex){
+                 boolean a = false;
+                 if (colIndex==0) {
+@@ -555,7 +555,43 @@ public final class DlgRawatInap extends javax.swing.JDialog {
+                 column.setPreferredWidth(100);
+             }
+         }
+-        tbPemeriksaan.setDefaultRenderer(Object.class, new WarnaTable());
++        tbPemeriksaan.setDefaultRenderer(Object.class,
++            new javax.swing.table.DefaultTableCellRenderer() {
++                private final java.awt.Color HIJAU_AKTIF =
++                    new java.awt.Color(220, 245, 220);
++                private final java.awt.Color PUTIH =
++                    new java.awt.Color(255, 255, 255);
++                private final java.awt.Color ZEBRA =
++                    new java.awt.Color(245, 250, 245);
++
++                @Override
++                public java.awt.Component getTableCellRendererComponent(
++                        javax.swing.JTable table, Object value,
++                        boolean isSelected, boolean hasFocus,
++                        int row, int column) {
++                    java.awt.Component c = super.getTableCellRendererComponent(
++                        table, value, isSelected, hasFocus, row, column);
++
++                    if (!isSelected) {
++                        int modelRow = table.convertRowIndexToModel(row);
++                        Object status = table.getModel().getValueAt(modelRow, 25);
++                        boolean aktif = Boolean.TRUE.equals(status)
++                            || "true".equalsIgnoreCase(String.valueOf(status))
++                            || "1".equals(String.valueOf(status));
++
++                        c.setBackground(aktif ? HIJAU_AKTIF
++                            : (row % 2 == 1 ? ZEBRA : PUTIH));
++                    }
++                    return c;
++                }
++            });
++
++        // Kolom status digunakan secara internal dan tidak ditampilkan.
++        TableColumn kolomStatusSOAP =
++            tbPemeriksaan.getColumnModel().getColumn(25);
++        kolomStatusSOAP.setMinWidth(0);
++        kolomStatusSOAP.setMaxWidth(0);
++        kolomStatusSOAP.setPreferredWidth(0);
+         
+         tabModeObstetri=new DefaultTableModel(null,new Object[]{
+             "P","No.Rawat","No.R.M","Nama Pasien","Tgl.Rawat","Jam Rawat",
+@@ -917,6 +953,8 @@ public final class DlgRawatInap extends javax.swing.JDialog {
+         TEvaluasi = new widget.TextArea();
+         jLabel59 = new widget.Label();
+         Btn5Soap = new widget.Button();
++        BtnStatusVerifikasiSOAP = new widget.Button();
++        BtnRiwayatSOAP = new widget.Button();
+         jLabel7 = new widget.Label();
+         TSuhu = new widget.TextBox();
+         jLabel17 = new widget.Label();
+@@ -2102,6 +2140,30 @@ public final class DlgRawatInap extends javax.swing.JDialog {
+         panelGlass12.add(scrollPane8);
+         scrollPane8.setBounds(543, 196, 360, 44);
+ 
++        BtnStatusVerifikasiSOAP.setText("Verifikasi SOAP");
++        BtnStatusVerifikasiSOAP.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/checked.png")));
++        BtnStatusVerifikasiSOAP.setToolTipText("Lihat status verifikasi SOAP yang dipilih");
++        BtnStatusVerifikasiSOAP.setName("BtnStatusVerifikasiSOAP");
++        BtnStatusVerifikasiSOAP.addActionListener(new java.awt.event.ActionListener() {
++            public void actionPerformed(java.awt.event.ActionEvent evt) {
++                BtnRiwayatSOAPActionPerformed(evt);
++            }
++        });
++        panelGlass12.add(BtnStatusVerifikasiSOAP);
++        BtnStatusVerifikasiSOAP.setBounds(908, 148, 190, 44);
++
++        BtnRiwayatSOAP.setText("Status Verifikasi SOAP");
++        BtnRiwayatSOAP.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/item.png")));
++        BtnRiwayatSOAP.setToolTipText("Buka verifikasi SOAP pasien yang dipilih");
++        BtnRiwayatSOAP.setName("BtnRiwayatSOAP"); // NOI18N
++        BtnRiwayatSOAP.addActionListener(new java.awt.event.ActionListener() {
++            public void actionPerformed(java.awt.event.ActionEvent evt) {
++                BtnStatusVerifikasiSOAPActionPerformed(evt);
++            }
++        });
++        panelGlass12.add(BtnRiwayatSOAP);
++        BtnRiwayatSOAP.setBounds(908, 196, 190, 44);
++
+         jLabel59.setText("Evaluasi :");
+         jLabel59.setName("jLabel59"); // NOI18N
+         panelGlass12.add(jLabel59);
+@@ -8951,6 +9013,73 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
+         Valid.pindah2(evt,TInstruksi,BtnSimpan);
+     }//GEN-LAST:event_TEvaluasiKeyPressed
+ 
++    private void BtnStatusVerifikasiSOAPActionPerformed(java.awt.event.ActionEvent evt) {
++        int selected = tbPemeriksaan.getSelectedRow();
++        if (selected < 0) {
++            JOptionPane.showMessageDialog(this,
++                "Silakan pilih satu baris pemeriksaan SOAP terlebih dahulu.",
++                "Status Verifikasi SOAP", JOptionPane.INFORMATION_MESSAGE);
++            return;
++        }
++
++        int row = tbPemeriksaan.convertRowIndexToModel(selected);
++        String noRawat = String.valueOf(tabModePemeriksaan.getValueAt(row, 1));
++        String tanggal = String.valueOf(tabModePemeriksaan.getValueAt(row, 4));
++        String jam = String.valueOf(tabModePemeriksaan.getValueAt(row, 5));
++
++        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
++        try {
++            rekammedis.SoapVerifikasiDPJP.DataStatus data =
++                rekammedis.SoapVerifikasiDPJP.cariStatus(
++                    koneksi, "Ranap", noRawat, tanggal, jam);
++
++            if (data == null) {
++                JOptionPane.showMessageDialog(this,
++                    "Status: BELUM DIVERIFIKASI",
++                    "Status Verifikasi SOAP", JOptionPane.INFORMATION_MESSAGE);
++            } else if ("Aktif".equals(data.status)) {
++                JOptionPane.showMessageDialog(this,
++                    "Status: SUDAH DIVERIFIKASI\n"
++                    + "Dokter: " + (data.namaDokter == null ? "-" : data.namaDokter)
++                    + "\nWaktu: " + (data.waktu == null ? "-" : data.waktu),
++                    "Status Verifikasi SOAP", JOptionPane.INFORMATION_MESSAGE);
++            } else if ("Dicabut".equals(data.status)) {
++                JOptionPane.showMessageDialog(this,
++                    "Status: DICABUT\n"
++                    + "Dokter terakhir: " + (data.namaDokter == null ? "-" : data.namaDokter)
++                    + "\nWaktu verifikasi: " + (data.waktu == null ? "-" : data.waktu),
++                    "Status Verifikasi SOAP", JOptionPane.WARNING_MESSAGE);
++            } else {
++                JOptionPane.showMessageDialog(this,
++                    "Status: " + data.status,
++                    "Status Verifikasi SOAP", JOptionPane.INFORMATION_MESSAGE);
++            }
++        } catch (Exception e) {
++            JOptionPane.showMessageDialog(this,
++                "Gagal membaca status verifikasi SOAP: " + e.getMessage(),
++                "Kesalahan", JOptionPane.ERROR_MESSAGE);
++            System.out.println("Notifikasi Status Verifikasi SOAP: " + e);
++        } finally {
++            this.setCursor(Cursor.getDefaultCursor());
++        }
++    }
++
++    private void BtnRiwayatSOAPActionPerformed(java.awt.event.ActionEvent evt) {
++        if (TNoRw.getText().trim().isEmpty() || TNoRM.getText().trim().isEmpty()) {
++            JOptionPane.showMessageDialog(null, "Silahkan pilih pasien terlebih dahulu.");
++            TCari.requestFocus();
++            return;
++        }
++        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
++        RMRiwayatPerawatan riwayat = new RMRiwayatPerawatan(null, true);
++        riwayat.setNoRmSOAP(TNoRM.getText(), TPasien.getText());
++        riwayat.setSize(internalFrame1.getWidth(), internalFrame1.getHeight());
++        riwayat.setLocationRelativeTo(internalFrame1);
++        riwayat.setVisible(true);
++        tampilPemeriksaan();
++        this.setCursor(Cursor.getDefaultCursor());
++    }
++
+     private void BtnPermintaanResepPulangActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnPermintaanResepPulangActionPerformed
+         if(TNoRw.getText().trim().equals("")){
+             JOptionPane.showMessageDialog(null,"Maaf, Silahkan anda pilih dulu dengan menklik data pada table...!!!");
+@@ -11095,6 +11224,8 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
+     private javax.swing.JTextField BagianRS;
+     private javax.swing.JTextField Bhp;
+     private widget.Button Btn5Soap;
++    private widget.Button BtnStatusVerifikasiSOAP;
++    private widget.Button BtnRiwayatSOAP;
+     private widget.Button BtnAll;
+     private widget.Button BtnAsuhanGizi;
+     private widget.Button BtnAwalFisioterapi;
+@@ -11800,8 +11931,10 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
+             tinggi=tinggi+24;
+         }       
+         BtnRiwayat.setVisible(akses.getresume_pasien()); 
++        BtnRiwayatSOAP.setVisible(akses.getresume_pasien());
++        BtnStatusVerifikasiSOAP.setVisible(akses.getresume_pasien());
+         if(akses.getresume_pasien()==true){
+-            tinggi=tinggi+24;
++            tinggi=tinggi+48;
+         }
+         BtnResepObat.setVisible(akses.getresep_dokter());
+         BtnCopyResep.setVisible(akses.getresep_dokter());
+@@ -12444,7 +12577,12 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
+                 "pemeriksaan_ranap.nadi,pemeriksaan_ranap.respirasi,pemeriksaan_ranap.tinggi, " +
+                 "pemeriksaan_ranap.berat,pemeriksaan_ranap.spo2,pemeriksaan_ranap.gcs,pemeriksaan_ranap.kesadaran,pemeriksaan_ranap.keluhan, " +
+                 "pemeriksaan_ranap.pemeriksaan,pemeriksaan_ranap.alergi,pemeriksaan_ranap.penilaian,pemeriksaan_ranap.rtl,"+
+-                "pemeriksaan_ranap.instruksi,pemeriksaan_ranap.evaluasi,pemeriksaan_ranap.nip,pegawai.nama,pegawai.jbtn "+
++                "pemeriksaan_ranap.instruksi,pemeriksaan_ranap.evaluasi,pemeriksaan_ranap.nip,pegawai.nama,pegawai.jbtn,"+
++                "case when exists (select 1 from soap_verifikasi_dpjp sv "+
++                "where sv.jenis_rawat='Ranap' and sv.no_rawat=pemeriksaan_ranap.no_rawat "+
++                "and sv.tgl_perawatan=pemeriksaan_ranap.tgl_perawatan "+
++                "and sv.jam_rawat=pemeriksaan_ranap.jam_rawat and sv.status='Aktif') "+
++                "then 1 else 0 end as status_verifikasi "+
+                 "from pasien inner join reg_periksa on reg_periksa.no_rkm_medis=pasien.no_rkm_medis "+
+                 "inner join pemeriksaan_ranap on pemeriksaan_ranap.no_rawat=reg_periksa.no_rawat "+
+                 "inner join pegawai on pemeriksaan_ranap.nip=pegawai.nik where "+
+@@ -12478,7 +12616,7 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
+                         rs.getString(12),rs.getString(13),rs.getString(14),rs.getString(15),
+                         rs.getString(16),rs.getString(17),rs.getString(18),rs.getString(19),
+                         rs.getString(20),rs.getString(21),rs.getString(22),rs.getString(23),
+-                        rs.getString(24)
++                        rs.getString(24),rs.getBoolean(25)
+                     });
+                 }
+             } catch (Exception e) {
+@@ -14021,7 +14159,7 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
+                                     false,TNoRw.getText(),TNoRM.getText(),TPasien.getText(),Valid.SetTgl(DTPTgl.getSelectedItem()+""),cmbJam.getSelectedItem()+":"+cmbMnt.getSelectedItem()+":"+cmbDtk.getSelectedItem(),
+                                     TSuhu.getText(),TTensi.getText(),TNadi.getText(),TRespirasi.getText(),TTinggi.getText(),TBerat.getText(),SpO2.getText(),TGCS.getText(),cmbKesadaran.getSelectedItem().toString(),
+                                     TKeluhan.getText(),TPemeriksaan.getText(),TAlergi.getText(),TPenilaian.getText(),TindakLanjut.getText(),TInstruksi.getText(),TEvaluasi.getText(),KdPeg.getText(),TPegawai.getText(),
+-                                    Jabatan.getText()
++                                    Jabatan.getText(),false
+                                 });
+                                 LCount.setText(""+tabModePemeriksaan.getRowCount());
+                                 if(!TAlergi.getText().equals("")){
+@@ -14041,7 +14179,7 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
+                                         false,TNoRw.getText(),TNoRM.getText(),TPasien.getText(),Valid.SetTgl(DTPTgl.getSelectedItem()+""),cmbJam.getSelectedItem()+":"+cmbMnt.getSelectedItem()+":"+cmbDtk.getSelectedItem(),
+                                         TSuhu.getText(),TTensi.getText(),TNadi.getText(),TRespirasi.getText(),TTinggi.getText(),TBerat.getText(),SpO2.getText(),TGCS.getText(),cmbKesadaran.getSelectedItem().toString(),
+                                         TKeluhan.getText(),TPemeriksaan.getText(),TAlergi.getText(),TPenilaian.getText(),TindakLanjut.getText(),TInstruksi.getText(),TEvaluasi.getText(),KdPeg.getText(),TPegawai.getText(),
+-                                        Jabatan.getText()
++                                        Jabatan.getText(),false
+                                     });
+                                     LCount.setText(""+tabModePemeriksaan.getRowCount());
+                                     if(!TAlergi.getText().equals("")){
+@@ -14712,10 +14850,10 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
+             for (int i=0;i<widths.length;i++) tabel.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+             tabel.setDefaultRenderer(Object.class,new WarnaTable()); add(new javax.swing.JScrollPane(tabel),java.awt.BorderLayout.CENTER);
+             javax.swing.JPopupMenu popup = new javax.swing.JPopupMenu();
+-            javax.swing.JMenuItem laporan = new javax.swing.JMenuItem("Laporan Operasi Pasien");
++            javax.swing.JMenuItem laporan = new javax.swing.JMenuItem("Ubah Laporan Operasi Pasien");
+             laporan.addActionListener(e -> bukaLaporanOperasi()); popup.add(laporan); 
+             javax.swing.JMenuItem cetak =
+-                new javax.swing.JMenuItem("Cetak PDF Laporan Operasi Pasien");
++                new javax.swing.JMenuItem("Laporan Operasi Pasien");
+             cetak.addActionListener(e -> cetakLaporanOperasi());
+             popup.add(cetak);
+ tabel.setComponentPopupMenu(popup);
+diff --git a/src/simrskhanza/DlgRawatJalan.java b/src/simrskhanza/DlgRawatJalan.java
+index a9cf295f3..1f96431aa 100644
+--- a/src/simrskhanza/DlgRawatJalan.java
++++ b/src/simrskhanza/DlgRawatJalan.java
+@@ -18063,7 +18063,8 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
+             model = new javax.swing.table.DefaultTableModel(
+                 new Object[]{"No.","Tgl. Operasi","No. Rawat","No. RM",
+                     "Nama Pasien","Operator 1","Operasi","Mulai",
+-                    "Selesai","Durasi (menit)","Status Laporan"}, 0) {
++                    "Selesai","Durasi (menit)","Status Laporan",
++                    "Jenis Rawat"}, 0) {
+                 @Override
+                 public boolean isCellEditable(int row, int col) {
+                     return false;
+@@ -18076,7 +18077,7 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
+                 javax.swing.ListSelectionModel.SINGLE_SELECTION);
+             tabel.setRowHeight(22);
+ 
+-            int[] widths = {45,145,155,75,190,160,220,145,145,110,140};
++            int[] widths = {45,145,155,75,190,160,220,145,145,110,140,100};
+             for (int i=0; i<widths.length; i++) {
+                 tabel.getColumnModel().getColumn(i)
+                     .setPreferredWidth(widths[i]);
+@@ -18087,12 +18088,12 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
+ 
+             javax.swing.JPopupMenu popup = new javax.swing.JPopupMenu();
+             javax.swing.JMenuItem laporan =
+-                new javax.swing.JMenuItem("Laporan Operasi Pasien");
++                new javax.swing.JMenuItem("Ubah Laporan Operasi Pasien");
+             laporan.addActionListener(e -> bukaLaporanOperasi());
+             popup.add(laporan);
+             
+             javax.swing.JMenuItem cetak =
+-                new javax.swing.JMenuItem("Cetak PDF Laporan Operasi Pasien");
++                new javax.swing.JMenuItem("Laporan Operasi Pasien");
+             cetak.addActionListener(e -> cetakLaporanOperasi());
+             popup.add(cetak);
+ tabel.setComponentPopupMenu(popup);
+@@ -18129,7 +18130,8 @@ tabel.setComponentPopupMenu(popup);
+                 "ELSE NULL END AS durasi," +
+                 "CASE WHEN lo.no_rawat IS NULL " +
+                 "THEN 'Belum ada laporan' " +
+-                "ELSE 'Sudah ada laporan' END AS status_laporan " +
++                "ELSE 'Sudah ada laporan' END AS status_laporan," +
++                "rp.status_lanjut AS jenis_rawat " +
+                 "FROM operasi o " +
+                 "INNER JOIN reg_periksa rp ON rp.no_rawat=o.no_rawat " +
+                 "INNER JOIN pasien p ON p.no_rkm_medis=rp.no_rkm_medis " +
+@@ -18137,15 +18139,15 @@ tabel.setComponentPopupMenu(popup);
+                 "LEFT JOIN paket_operasi po ON po.kode_paket=o.kode_paket " +
+                 "LEFT JOIN laporan_operasi lo " +
+                 "ON lo.no_rawat=o.no_rawat AND lo.tanggal=o.tgl_operasi " +
+-                "WHERE o.no_rawat=? " +
++                "WHERE rp.no_rkm_medis=? " +
+                 "ORDER BY o.tgl_operasi DESC,o.no_rawat";
+ 
+-            String noRawatAktif = TNoRw.getText().trim();
+-            if (noRawatAktif.isEmpty()) return;
++            String noRMMAktif = TNoRM.getText().trim();
++            if (noRMMAktif.isEmpty()) return;
+ 
+             try (java.sql.PreparedStatement psTab =
+                     koneksi.prepareStatement(sql)) {
+-                psTab.setString(1,noRawatAktif);
++                psTab.setString(1,noRMMAktif);
+ 
+                 try (java.sql.ResultSet r = psTab.executeQuery()) {
+                     int no = 0;
+@@ -18171,7 +18173,8 @@ tabel.setComponentPopupMenu(popup);
+                             mulai == null ? "" : mulai.toString(),
+                             selesai == null ? "" : selesai.toString(),
+                             durasi == null ? "Periksa waktu" : durasi,
+-                            r.getString("status_laporan")
++                            r.getString("status_laporan"),
++                            r.getString("jenis_rawat")
+                         });
+                     }
+                 }
+diff --git a/upgrade_soap_verifikasi_dpjp.sql b/upgrade_soap_verifikasi_dpjp.sql
+new file mode 100644
+index 000000000..d272a4f47
+--- /dev/null
++++ b/upgrade_soap_verifikasi_dpjp.sql
+@@ -0,0 +1,31 @@
++-- Jalankan sekali pada database SIMRS sebelum membuka fitur verifikasi SOAP.
++-- Tabel utama menyimpan status terakhir; tabel audit menyimpan semua aksinya.
++CREATE TABLE IF NOT EXISTS `soap_verifikasi_dpjp` (
++  `jenis_rawat` enum('Ralan','Ranap') NOT NULL,
++  `no_rawat` varchar(17) NOT NULL,
++  `tgl_perawatan` date NOT NULL,
++  `jam_rawat` time NOT NULL,
++  `kd_dokter` varchar(20) NOT NULL,
++  `waktu_verifikasi` datetime NOT NULL,
++  `status` enum('Aktif','Dicabut') NOT NULL DEFAULT 'Aktif',
++  `waktu_perubahan` datetime NOT NULL,
++  PRIMARY KEY (`jenis_rawat`,`no_rawat`,`tgl_perawatan`,`jam_rawat`),
++  KEY `kd_dokter` (`kd_dokter`),
++  KEY `waktu_verifikasi` (`waktu_verifikasi`)
++) ENGINE=InnoDB DEFAULT CHARSET=latin1;
++
++CREATE TABLE IF NOT EXISTS `soap_verifikasi_dpjp_audit` (
++  `id` bigint NOT NULL AUTO_INCREMENT,
++  `jenis_rawat` enum('Ralan','Ranap') NOT NULL,
++  `no_rawat` varchar(17) NOT NULL,
++  `tgl_perawatan` date NOT NULL,
++  `jam_rawat` time NOT NULL,
++  `aksi` enum('Verifikasi','Pencabutan') NOT NULL,
++  `kd_dokter` varchar(20) NOT NULL,
++  `waktu` datetime NOT NULL,
++  `alasan` varchar(500) NOT NULL DEFAULT '',
++  PRIMARY KEY (`id`),
++  KEY `soap_key` (`jenis_rawat`,`no_rawat`,`tgl_perawatan`,`jam_rawat`),
++  KEY `kd_dokter` (`kd_dokter`),
++  KEY `waktu` (`waktu`)
++) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+-- 
+2.43.0
+
