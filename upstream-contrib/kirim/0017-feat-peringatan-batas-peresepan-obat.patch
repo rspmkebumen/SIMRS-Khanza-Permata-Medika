@@ -1,7 +1,7 @@
 From c891c79d6a300e468be0812eaadb986c4812fc4c Mon Sep 17 00:00:00 2001
 From: blackmevally <blackmevally@gmail.com>
 Date: Mon, 14 Dec 2026 11:18:36 +0700
-Subject: [PATCH 17/19] feat: peringatan batas peresepan obat
+Subject: [PATCH 17/20] feat: peringatan batas peresepan obat
 
 - Kelas fungsi.batasresep menghitung batas jumlah obat per pasien
   berdasarkan tabel set_batas_resep (per cara bayar/kategori).

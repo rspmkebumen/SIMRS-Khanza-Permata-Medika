@@ -1,7 +1,7 @@
 From 3c44b422efbbac6df1ae0661cc2cb7a72381e5b8 Mon Sep 17 00:00:00 2001
 From: RokhmanCore <Nurrokhman10@icloud.com>
 Date: Tue, 24 Nov 2026 10:47:49 +0700
-Subject: [PATCH 14/19] Perbaikan hak akses DPJP dan verifikasi SOAP
+Subject: [PATCH 14/20] Perbaikan hak akses DPJP dan verifikasi SOAP
 
 ---
  src/rekammedis/RMRiwayatPerawatan.java |  15 +--

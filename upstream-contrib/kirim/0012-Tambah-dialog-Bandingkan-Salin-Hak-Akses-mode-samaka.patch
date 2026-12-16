@@ -1,7 +1,7 @@
 From e373f391f7b5bc37064a9f48fd08ea4db4e486b5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 21:12:50 +0700
-Subject: [PATCH 12/19] Tambah dialog Bandingkan & Salin Hak Akses (mode
+Subject: [PATCH 12/20] Tambah dialog Bandingkan & Salin Hak Akses (mode
  samakan persis)
 
 Menu lama Copy Hak Akses dipertahankan. Dialog baru menyandingkan hak akses

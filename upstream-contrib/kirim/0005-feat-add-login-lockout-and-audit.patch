@@ -1,7 +1,7 @@
 From ae07a5acc60f29322e9ceb5fded10b42d9fa350c Mon Sep 17 00:00:00 2001
 From: MacBook Pro <macbookpro@MacBooks-MacBook-Pro.local>
 Date: Sun, 8 Nov 2026 20:38:03 +0700
-Subject: [PATCH 05/19] feat: add login lockout and audit
+Subject: [PATCH 05/20] feat: add login lockout and audit
 
 ---
  login_audit.sql                               |  9 +++

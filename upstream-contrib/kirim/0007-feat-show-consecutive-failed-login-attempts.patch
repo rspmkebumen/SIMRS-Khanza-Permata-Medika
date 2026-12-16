@@ -1,7 +1,7 @@
 From d8882abebc36e52bfa0486e45e0dc0f9e0206cd2 Mon Sep 17 00:00:00 2001
 From: MacBook Pro <macbookpro@MacBooks-MacBook-Pro.local>
 Date: Mon, 9 Nov 2026 13:07:18 +0700
-Subject: [PATCH 07/19] feat: show consecutive failed login attempts
+Subject: [PATCH 07/20] feat: show consecutive failed login attempts
 
 ---
  src/simrskhanza/LoginAttemptTracker.java | 11 +++++++++++

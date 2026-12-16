@@ -1,7 +1,7 @@
 From 8a60e15861b1a5a224d36daa6fdfaeb5a16f570c Mon Sep 17 00:00:00 2001
 From: RokhmanCore <Nurrokhman10@icloud.com>
 Date: Fri, 20 Nov 2026 14:49:04 +0700
-Subject: [PATCH 04/19] Add manual inpatient SOAP verification button
+Subject: [PATCH 04/20] Add manual inpatient SOAP verification button
 
 ---
  src/rekammedis/SoapVerifikasiDPJP.java |  2 +-

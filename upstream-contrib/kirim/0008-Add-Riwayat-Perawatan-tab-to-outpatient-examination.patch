@@ -1,7 +1,7 @@
 From a51159eed466eb627748b73e43f486386ac416cd Mon Sep 17 00:00:00 2001
 From: rspmkebumen <rspmkebumen17@gmail.com>
 Date: Sat, 21 Nov 2026 11:37:45 +0700
-Subject: [PATCH 08/19] Add Riwayat Perawatan tab to outpatient examination
+Subject: [PATCH 08/20] Add Riwayat Perawatan tab to outpatient examination
 
 ---
  src/simrskhanza/DlgRawatJalan.java | 113 +++++++++++++++++++++++++++++

@@ -1,7 +1,7 @@
 From 2fea7ea24bd5e41b0a162e082df7b1a74a136171 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 20:48:19 +0700
-Subject: [PATCH 10/19] Tambah kolom pencarian menu pada DlgRawatInap
+Subject: [PATCH 10/20] Tambah kolom pencarian menu pada DlgRawatInap
 
 ---
  src/simrskhanza/DlgRawatInap.java | 112 ++++++++++++++++++++++++++++--
