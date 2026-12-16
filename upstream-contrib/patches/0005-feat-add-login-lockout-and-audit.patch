@@ -1,0 +1,253 @@
+From 0daf82c249be4d7d442956f314015543d73ccaaa Mon Sep 17 00:00:00 2001
+From: MacBook Pro <macbookpro@MacBooks-MacBook-Pro.local>
+Date: Sun, 8 Nov 2026 20:38:03 +0700
+Subject: [PATCH 05/26] feat: add login lockout and audit
+
+---
+ login_audit.sql                               |  9 +++
+ src/simrskhanza/LoginAttemptTracker.java      | 43 +++++++++++++
+ src/simrskhanza/frmUtama.java                 | 61 ++++++++++++++++++-
+ test/simrskhanza/LoginAttemptTrackerTest.java | 59 ++++++++++++++++++
+ 4 files changed, 171 insertions(+), 1 deletion(-)
+ create mode 100644 login_audit.sql
+ create mode 100644 src/simrskhanza/LoginAttemptTracker.java
+ create mode 100644 test/simrskhanza/LoginAttemptTrackerTest.java
+
+diff --git a/login_audit.sql b/login_audit.sql
+new file mode 100644
+index 0000000..cbf881e
+--- /dev/null
++++ b/login_audit.sql
+@@ -0,0 +1,9 @@
++-- Run once on the SIMRS database before deploying the login changes.
++CREATE TABLE IF NOT EXISTS `login_audit` (
++  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
++  `user_id` VARCHAR(100) NOT NULL,
++  `attempted_at` DATETIME NOT NULL,
++  `outcome` VARCHAR(10) NOT NULL,
++  PRIMARY KEY (`id`),
++  KEY `idx_login_audit_user_time` (`user_id`, `attempted_at`)
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+diff --git a/src/simrskhanza/LoginAttemptTracker.java b/src/simrskhanza/LoginAttemptTracker.java
+new file mode 100644
+index 0000000..87a85ad
+--- /dev/null
++++ b/src/simrskhanza/LoginAttemptTracker.java
+@@ -0,0 +1,43 @@
++package simrskhanza;
++
++final class LoginAttemptTracker {
++    private static final int MAX_FAILED_ATTEMPTS = 3;
++    private static final long LOCKOUT_SECONDS = 5 * 60L;
++    private static final long LOCKOUT_MILLIS = LOCKOUT_SECONDS * 1000L;
++
++    private LoginAttemptTracker() {
++    }
++
++    static long remainingLockoutMillis(AuditHistory history) {
++        if (!hasThreeRecentFailures(history) || history.secondsSinceLatestEvent >= LOCKOUT_SECONDS) {
++            return 0;
++        }
++        return LOCKOUT_MILLIS - history.secondsSinceLatestEvent * 1000L;
++    }
++
++    static boolean shouldResetExpiredLockout(AuditHistory history) {
++        return hasThreeRecentFailures(history) && history.secondsSinceLatestEvent >= LOCKOUT_SECONDS;
++    }
++
++    private static boolean hasThreeRecentFailures(AuditHistory history) {
++        if (history.results.length < MAX_FAILED_ATTEMPTS) {
++            return false;
++        }
++        for (int i = 0; i < MAX_FAILED_ATTEMPTS; i++) {
++            if (!"FAILURE".equals(history.results[i])) {
++                return false;
++            }
++        }
++        return true;
++    }
++
++    static final class AuditHistory {
++        final String[] results;
++        final long secondsSinceLatestEvent;
++
++        AuditHistory(String[] results, long secondsSinceLatestEvent) {
++            this.results = results;
++            this.secondsSinceLatestEvent = secondsSinceLatestEvent;
++        }
++    }
++}
+diff --git a/src/simrskhanza/frmUtama.java b/src/simrskhanza/frmUtama.java
+index 7cf674d..cb0d885 100755
+--- a/src/simrskhanza/frmUtama.java
++++ b/src/simrskhanza/frmUtama.java
+@@ -8323,13 +8323,23 @@ public class frmUtama extends javax.swing.JFrame {
+         }else if(edPwd.getText().trim().equals("")){
+             Valid.textKosong(edPwd,"Password");
+         }else {
++            String attemptedUser=edAdmin.getText().trim();
+             try {   
++                long remainingLockout=remainingLoginLockoutMillis(attemptedUser);
++                if(remainingLockout>0){
++                    auditLogin(attemptedUser,"LOCKED");
++                    JOptionPane.showMessageDialog(null,"Akun terkunci setelah 3 kali gagal login. Silakan coba lagi dalam "+
++                            ((remainingLockout+59999)/60000)+" menit.");
++                    edPwd.setText("");
++                    return;
++                }
+                 cacheigd.reset();
+                 cacherawatjalan.reset();
+                 cacherawatinap.reset();
+                 cacheregistrasi.reset();
+                 akses.setData(edAdmin.getText(),edPwd.getText());        
+                 if(akses.getjml1()>=1){    
++                    auditLogin(attemptedUser,"SUCCESS");
+                     BtnMenu.setEnabled(true);
+                     BtnToolReg.setEnabled(true);
+                     BtnToolKamnap.setEnabled(true);
+@@ -8360,6 +8370,7 @@ public class frmUtama extends javax.swing.JFrame {
+                         Sequel.menyimpan("tracker","'Admin Utama',current_date(),current_time()","Login");
+                     }
+                 }else if(akses.getjml2()>=1){  
++                    auditLogin(attemptedUser,"SUCCESS");
+                     BtnMenu.setEnabled(true);
+                     DlgLogin.dispose();
+                     BtnLog.setText("Log Out");
+@@ -8411,7 +8422,11 @@ public class frmUtama extends javax.swing.JFrame {
+                         Sequel.menyimpan("tracker","'"+edAdmin.getText()+"',current_date(),current_time()","Login");
+                     }
+                 }else if((akses.getjml1()==0)&&(akses.getjml2()==0)){
+-                    JOptionPane.showMessageDialog(null,"Maaf, Gagal login. ID User atau password ada yang salah ...!");
++                    auditLogin(attemptedUser,"FAILURE");
++                    boolean locked=remainingLoginLockoutMillis(attemptedUser)>0;
++                    JOptionPane.showMessageDialog(null,locked?
++                            "Maaf, login gagal 3 kali. Akun dikunci selama 5 menit.":
++                            "Maaf, Gagal login. ID User atau password ada yang salah ...!");
+                     BtnToolReg.setEnabled(false);
+                     BtnToolKamnap.setEnabled(false);
+                     BtnToolKasir.setEnabled(false);
+@@ -8442,12 +8457,56 @@ public class frmUtama extends javax.swing.JFrame {
+                     lblStts.setText("Status Admin : ");
+                     lblUser.setText("Log Out");   
+                 }
++            } catch (java.sql.SQLException e) {
++                System.out.println("Notifikasi audit login : "+e.getMessage());
++                JOptionPane.showMessageDialog(null,"Login tidak dapat diproses karena audit login gagal. Silakan hubungi administrator.");
+             } catch (Exception e) {
+                 System.out.println("Notifikasi : "+e);
+             }
+         }
+     }//GEN-LAST:event_BtnLoginActionPerformed
+ 
++    private long remainingLoginLockoutMillis(String user) throws java.sql.SQLException {
++        return LoginAttemptTracker.remainingLockoutMillis(readLoginAuditHistory(user));
++    }
++
++    private LoginAttemptTracker.AuditHistory readLoginAuditHistory(String user) throws java.sql.SQLException {
++        String[] results=new String[3];
++        int count=0;
++        long secondsSinceLatestEvent=0;
++        try (PreparedStatement audit=koneksi.prepareStatement(
++                "select outcome,timestampdiff(second,attempted_at,current_timestamp) "+
++                "from login_audit where user_id=? and outcome in ('SUCCESS','FAILURE','RESET') "+
++                "order by id desc limit 3")) {
++            audit.setString(1,user);
++            try (ResultSet history=audit.executeQuery()) {
++                while(history.next()) {
++                    if(count==0) {
++                        secondsSinceLatestEvent=history.getLong(2);
++                    }
++                    results[count++]=history.getString(1);
++                }
++            }
++        }
++        return new LoginAttemptTracker.AuditHistory(java.util.Arrays.copyOf(results,count),secondsSinceLatestEvent);
++    }
++
++    private void auditLogin(String user, String result) throws java.sql.SQLException {
++        if("FAILURE".equals(result) && LoginAttemptTracker.shouldResetExpiredLockout(readLoginAuditHistory(user))) {
++            insertLoginAudit(user,"RESET");
++        }
++        insertLoginAudit(user,result);
++    }
++
++    private void insertLoginAudit(String user, String result) throws java.sql.SQLException {
++        try (PreparedStatement audit=koneksi.prepareStatement(
++                "insert into login_audit (user_id,attempted_at,outcome) values(?,current_timestamp,?)")) {
++            audit.setString(1,user);
++            audit.setString(2,result);
++            audit.executeUpdate();
++        }
++    }
++
+     private void BtnToolKamnapActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnToolKamnapActionPerformed
+         isTutup();
+         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+diff --git a/test/simrskhanza/LoginAttemptTrackerTest.java b/test/simrskhanza/LoginAttemptTrackerTest.java
+new file mode 100644
+index 0000000..1656162
+--- /dev/null
++++ b/test/simrskhanza/LoginAttemptTrackerTest.java
+@@ -0,0 +1,59 @@
++package simrskhanza;
++
++public class LoginAttemptTrackerTest {
++    public static void main(String[] args) {
++        locksThreeConsecutiveFailuresForFiveMinutes();
++        successBreaksTheFailureSequence();
++        lockoutExpiresAfterFiveMinutes();
++        remainingLockoutTracksElapsedTime();
++        expiredLockoutResetsOnTheNextFailedAttempt();
++        resetMarkerBreaksTheFailureSequence();
++        System.out.println("LoginAttemptTrackerTest: 6 checks passed");
++    }
++
++    private static void locksThreeConsecutiveFailuresForFiveMinutes() {
++        LoginAttemptTracker.AuditHistory history = history(0, "FAILURE", "FAILURE", "FAILURE");
++        check(LoginAttemptTracker.remainingLockoutMillis(history) == 5 * 60_000L,
++                "three consecutive failures must lock for five minutes");
++    }
++
++    private static void successBreaksTheFailureSequence() {
++        LoginAttemptTracker.AuditHistory history = history(0, "FAILURE", "SUCCESS", "FAILURE");
++        check(LoginAttemptTracker.remainingLockoutMillis(history) == 0,
++                "a successful login must break the failure sequence");
++    }
++
++    private static void lockoutExpiresAfterFiveMinutes() {
++        LoginAttemptTracker.AuditHistory history = history(300, "FAILURE", "FAILURE", "FAILURE");
++        check(LoginAttemptTracker.remainingLockoutMillis(history) == 0,
++                "lockout must expire after five minutes");
++    }
++
++    private static void remainingLockoutTracksElapsedTime() {
++        LoginAttemptTracker.AuditHistory history = history(299, "FAILURE", "FAILURE", "FAILURE");
++        check(LoginAttemptTracker.remainingLockoutMillis(history) == 1000L,
++                "remaining lockout must decrease with elapsed time");
++    }
++
++    private static void expiredLockoutResetsOnTheNextFailedAttempt() {
++        LoginAttemptTracker.AuditHistory history = history(300, "FAILURE", "FAILURE", "FAILURE");
++        check(LoginAttemptTracker.shouldResetExpiredLockout(history),
++                "a failed attempt after an expired lockout must start a new count");
++    }
++
++    private static void resetMarkerBreaksTheFailureSequence() {
++        LoginAttemptTracker.AuditHistory history = history(0, "FAILURE", "RESET", "FAILURE");
++        check(LoginAttemptTracker.remainingLockoutMillis(history) == 0,
++                "the expired-lockout reset marker must break the failure sequence");
++    }
++
++    private static LoginAttemptTracker.AuditHistory history(long age, String... results) {
++        return new LoginAttemptTracker.AuditHistory(results, age);
++    }
++
++    private static void check(boolean condition, String message) {
++        if (!condition) {
++            throw new AssertionError(message);
++        }
++    }
++}
+-- 
+2.43.0
+

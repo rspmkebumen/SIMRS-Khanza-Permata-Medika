@@ -1,0 +1,35 @@
+From 10865b27812bf6f87c089888f2804233bc07d066 Mon Sep 17 00:00:00 2001
+From: rspmkebumen <rspmkebumen17@gmail.com>
+Date: Tue, 24 Nov 2026 12:37:35 +0700
+Subject: [PATCH 19/26] Nonaktifkan pemilihan dokter pada pemeriksaan rawat
+ inap
+
+---
+ src/simrskhanza/DlgRawatInap.java | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/src/simrskhanza/DlgRawatInap.java b/src/simrskhanza/DlgRawatInap.java
+index 093b370..cbb54b6 100644
+--- a/src/simrskhanza/DlgRawatInap.java
++++ b/src/simrskhanza/DlgRawatInap.java
+@@ -7041,6 +7041,9 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
+     }//GEN-LAST:event_KdPegKeyPressed
+ 
+     private void BtnSeekPegawaiActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnSeekPegawaiActionPerformed
++        if(!"Admin Utama".equals(akses.getkode())){
++            return;
++        }
+         DlgCariPegawai pegawai=new DlgCariPegawai(null,false);
+         pegawai.addWindowListener(new WindowListener() {
+             @Override
+@@ -10056,6 +10059,7 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
+         boolean bolehGantiDokterPetugas = "Admin Utama".equals(akses.getkode());
+         BtnSeekDokter.setEnabled(bolehGantiDokterPetugas);
+         BtnSeekPetugas.setEnabled(bolehGantiDokterPetugas);
++        BtnSeekPegawai.setEnabled(bolehGantiDokterPetugas);
+         BtnSeekPetugas2.setEnabled(bolehGantiDokterPetugas);
+         BtnSeekDokter2.setEnabled(bolehGantiDokterPetugas);
+         
+-- 
+2.43.0
+

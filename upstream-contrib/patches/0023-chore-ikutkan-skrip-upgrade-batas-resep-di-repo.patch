@@ -1,0 +1,26 @@
+From 97d7c00a036d999dcdef39c21cb5d75a438587aa Mon Sep 17 00:00:00 2001
+From: blackmevally <blackmevally@gmail.com>
+Date: Mon, 14 Dec 2026 11:18:31 +0700
+Subject: [PATCH 23/26] chore: ikutkan skrip upgrade batas resep di repo
+
+Kolom set_batas_resep dibutuhkan form Data User, jadi skrip DDL-nya perlu ikut ter-commit seperti skrip upgrade lain.
+---
+ .gitignore | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/.gitignore b/.gitignore
+index 37c9854..5176e01 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -26,6 +26,8 @@
+ # Local database dumps and patient data
+ *.sql
+ !upgrade_soap_verifikasi_dpjp.sql
++!upgrade_perencanaan_penilaian_medis_igd.sql
++!upgrade_peringatan_batas_resep.sql
+ *.sql.gz
+ *.dump
+ *.bak
+-- 
+2.43.0
+

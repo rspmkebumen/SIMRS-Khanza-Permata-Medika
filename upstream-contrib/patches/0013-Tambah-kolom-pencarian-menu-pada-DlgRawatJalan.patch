@@ -1,0 +1,150 @@
+From c2c19f72753da12af8505bc0eaffff0b389bae1c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 21 Nov 2026 20:55:23 +0700
+Subject: [PATCH 13/26] Tambah kolom pencarian menu pada DlgRawatJalan
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_0187nisZLTo5wcqLqY2Uvx2B
+---
+ src/simrskhanza/DlgRawatJalan.java | 102 +++++++++++++++++++++++++++++
+ 1 file changed, 102 insertions(+)
+
+diff --git a/src/simrskhanza/DlgRawatJalan.java b/src/simrskhanza/DlgRawatJalan.java
+index df8a0b4..f9832de 100644
+--- a/src/simrskhanza/DlgRawatJalan.java
++++ b/src/simrskhanza/DlgRawatJalan.java
+@@ -280,6 +280,7 @@ public final class DlgRawatJalan extends javax.swing.JDialog {
+         });
+ 
+         initRawatJalan();
++        initCariMenu();
+ 
+         this.setLocation(8,1);
+         setSize(885,674);
+@@ -11314,15 +11315,115 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
+             ChkAccor.setVisible(false);
+             PanelAccor.setPreferredSize(new Dimension(205,HEIGHT));
+             FormMenu.setVisible(true);  
++            if(panelCariMenu!=null){
++                panelCariMenu.setVisible(true);
++            }
+             ChkAccor.setVisible(true);
+         }else if(ChkAccor.isSelected()==false){
+             ChkAccor.setVisible(false);
+             PanelAccor.setPreferredSize(new Dimension(15,HEIGHT));
+             FormMenu.setVisible(false);
++            if(panelCariMenu!=null){
++                panelCariMenu.setVisible(false);
++            }
+             ChkAccor.setVisible(true);
+         }
+     }
+     
++    private static final String MENU_AKSES_VISIBLE="aksesVisible";
++    private javax.swing.JPanel panelCariMenu;
++    private widget.TextBox TCariMenu;
++
++    /** Menambahkan kolom pencarian di atas daftar menu (panel kiri). */
++    private void initCariMenu(){
++        TCariMenu=new widget.TextBox();
++        TCariMenu.setName("TCariMenu");
++        TCariMenu.setFont(new java.awt.Font("Tahoma",0,11));
++        TCariMenu.setToolTipText("Ketik nama menu untuk menyaring daftar (Esc = hapus)");
++        TCariMenu.getDocument().addDocumentListener(new javax.swing.event.DocumentListener(){
++            @Override
++            public void insertUpdate(DocumentEvent e){
++                terapkanFilterMenu(false);
++            }
++            @Override
++            public void removeUpdate(DocumentEvent e){
++                terapkanFilterMenu(false);
++            }
++            @Override
++            public void changedUpdate(DocumentEvent e){
++                terapkanFilterMenu(false);
++            }
++        });
++        TCariMenu.addKeyListener(new java.awt.event.KeyAdapter(){
++            @Override
++            public void keyPressed(KeyEvent e){
++                if(e.getKeyCode()==KeyEvent.VK_ESCAPE){
++                    TCariMenu.setText("");
++                }
++            }
++        });
++
++        javax.swing.JLabel lbl=new javax.swing.JLabel("Cari Menu : ");
++        lbl.setFont(new java.awt.Font("Tahoma",0,11));
++
++        panelCariMenu=new javax.swing.JPanel(new java.awt.BorderLayout(2,0));
++        panelCariMenu.setBackground(java.awt.Color.WHITE);
++        panelCariMenu.setBorder(javax.swing.BorderFactory.createEmptyBorder(2,3,2,3));
++        panelCariMenu.setPreferredSize(new Dimension(195,26));
++        panelCariMenu.add(lbl,java.awt.BorderLayout.WEST);
++        panelCariMenu.add(TCariMenu,java.awt.BorderLayout.CENTER);
++
++        // Bungkus ScrollMenu agar kolom pencarian berada di atas daftar menu
++        javax.swing.JPanel wrapper=new javax.swing.JPanel(new java.awt.BorderLayout());
++        wrapper.setBackground(java.awt.Color.WHITE);
++        PanelAccor.remove(ScrollMenu);
++        wrapper.add(panelCariMenu,java.awt.BorderLayout.NORTH);
++        wrapper.add(ScrollMenu,java.awt.BorderLayout.CENTER);
++        PanelAccor.add(wrapper,java.awt.BorderLayout.CENTER);
++        PanelAccor.revalidate();
++        PanelAccor.repaint();
++    }
++
++    /**
++     * Menyaring tombol menu berdasarkan teks pada kolom pencarian.
++     * Tombol yang disembunyikan karena hak akses tidak pernah ditampilkan oleh filter.
++     * @param simpanAkses true bila visibilitas saat ini adalah hasil hak akses (dipanggil dari isCek)
++     */
++    private void terapkanFilterMenu(boolean simpanAkses){
++        if(TCariMenu==null){
++            return;
++        }
++        String[] kata=TCariMenu.getText().trim().toLowerCase().split("\\s+");
++        int jumlah=0;
++        for(java.awt.Component c:FormMenu.getComponents()){
++            if(!(c instanceof javax.swing.JComponent)){
++                continue;
++            }
++            javax.swing.JComponent jc=(javax.swing.JComponent)c;
++            if(simpanAkses||jc.getClientProperty(MENU_AKSES_VISIBLE)==null){
++                jc.putClientProperty(MENU_AKSES_VISIBLE,jc.isVisible());
++            }
++            boolean boleh=Boolean.TRUE.equals(jc.getClientProperty(MENU_AKSES_VISIBLE));
++            if(boleh&&c instanceof javax.swing.AbstractButton){
++                String teks=((javax.swing.AbstractButton)c).getText();
++                teks=teks==null?"":teks.toLowerCase();
++                for(String k:kata){
++                    if(!k.isEmpty()&&!teks.contains(k)){
++                        boleh=false;
++                        break;
++                    }
++                }
++            }
++            jc.setVisible(boleh);
++            if(boleh){
++                jumlah++;
++            }
++        }
++        FormMenu.setPreferredSize(new Dimension(195,(jumlah*24)+10));
++        FormMenu.revalidate();
++        FormMenu.repaint();
++    }
++
+     public void isCek(){
+         tinggi=0;
+         BtnSimpan.setEnabled(akses.gettindakan_ralan());
+@@ -12046,6 +12147,7 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
+             tinggi=tinggi+24;
+         }
+         FormMenu.setPreferredSize(new Dimension(195,(tinggi+10)));
++        terapkanFilterMenu(true);
+         TCari.setPreferredSize(new Dimension(207,23));
+         
+         if(akses.getjml2()>=1){
+-- 
+2.43.0
+

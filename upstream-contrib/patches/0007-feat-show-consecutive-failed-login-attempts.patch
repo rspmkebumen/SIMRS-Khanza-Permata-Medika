@@ -1,0 +1,61 @@
+From 71e8a0cfed7472da0ac7d10ff93a6dc30a4ef4d7 Mon Sep 17 00:00:00 2001
+From: MacBook Pro <macbookpro@MacBooks-MacBook-Pro.local>
+Date: Mon, 9 Nov 2026 13:07:18 +0700
+Subject: [PATCH 07/26] feat: show consecutive failed login attempts
+
+---
+ src/simrskhanza/LoginAttemptTracker.java | 11 +++++++++++
+ src/simrskhanza/frmUtama.java            | 14 +++++++++++---
+ 2 files changed, 22 insertions(+), 3 deletions(-)
+
+diff --git a/src/simrskhanza/LoginAttemptTracker.java b/src/simrskhanza/LoginAttemptTracker.java
+index 87a85ad..ca6e5b6 100644
+--- a/src/simrskhanza/LoginAttemptTracker.java
++++ b/src/simrskhanza/LoginAttemptTracker.java
+@@ -19,6 +19,17 @@ final class LoginAttemptTracker {
+         return hasThreeRecentFailures(history) && history.secondsSinceLatestEvent >= LOCKOUT_SECONDS;
+     }
+ 
++    static int consecutiveFailures(AuditHistory history) {
++        int count = 0;
++        for (String result : history.results) {
++            if (!"FAILURE".equals(result)) {
++                break;
++            }
++            count++;
++        }
++        return count;
++    }
++
+     private static boolean hasThreeRecentFailures(AuditHistory history) {
+         if (history.results.length < MAX_FAILED_ATTEMPTS) {
+             return false;
+diff --git a/src/simrskhanza/frmUtama.java b/src/simrskhanza/frmUtama.java
+index 6bc2a11..0b6b18d 100755
+--- a/src/simrskhanza/frmUtama.java
++++ b/src/simrskhanza/frmUtama.java
+@@ -8425,10 +8425,18 @@ public class frmUtama extends javax.swing.JFrame {
+                     }
+                 }else if((akses.getjml1()==0)&&(akses.getjml2()==0)){
+                     auditLogin(attemptedUser,"FAILURE");
+-                    boolean locked=remainingLoginLockoutMillis(attemptedUser)>0;
++                    LoginAttemptTracker.AuditHistory loginHistory =
++                            readLoginAuditHistory(attemptedUser);
++                    int failedAttempts =
++                            LoginAttemptTracker.consecutiveFailures(loginHistory);
++                    boolean locked =
++                            LoginAttemptTracker.remainingLockoutMillis(loginHistory)>0;
++
+                     JOptionPane.showMessageDialog(DlgLogin,locked?
+-                            "Maaf, login gagal 3 kali. Akun dikunci selama 5 menit.":
+-                            "Maaf, Gagal login. ID User atau password ada yang salah ...!");
++                            "Login gagal "+failedAttempts+" dari 3 kali. "+
++                            "Akun dikunci selama 5 menit.":
++                            "Login gagal. Percobaan gagal "+failedAttempts+" dari 3. "+
++                            "ID User atau password salah.");
+                     BtnToolReg.setEnabled(false);
+                     BtnToolKamnap.setEnabled(false);
+                     BtnToolKasir.setEnabled(false);
+-- 
+2.43.0
+

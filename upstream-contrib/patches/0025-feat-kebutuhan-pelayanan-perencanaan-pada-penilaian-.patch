@@ -1,0 +1,2218 @@
+From f02d2a393f91d5932442a73c5f21a3760f1c1ff1 Mon Sep 17 00:00:00 2001
+From: blackmevally <blackmevally@gmail.com>
+Date: Mon, 14 Dec 2026 11:18:42 +0700
+Subject: [PATCH 25/26] feat: kebutuhan pelayanan (perencanaan) pada penilaian
+ awal medis IGD
+
+- Form Pengkajian Awal Medis IGD menambah bagian VI Perencanaan berupa
+  ceklis Preventif, Promotif, Kuratif, Rehabilitatif, Intensif, Paliatif
+  (kolom penilaian_medis_igd.perencanaan, lihat skrip upgrade).
+- Laporan rptCetakPenilaianAwalMedisIGD ikut mencetak bagian tersebut dan
+  menomori ulang bagian Tatalaksana menjadi VII.
+- RMRiwayatPerawatan menampilkan ceklis perencanaan pada riwayat IGD.
+---
+ report/rptCetakPenilaianAwalMedisIGD.jasper | Bin 112375 -> 126107 bytes
+ report/rptCetakPenilaianAwalMedisIGD.jrxml  | 263 +++++++++++++++++++-
+ src/rekammedis/RMPenilaianAwalMedisIGD.form | 121 ++++++++-
+ src/rekammedis/RMPenilaianAwalMedisIGD.java | 163 ++++++++++--
+ src/rekammedis/RMRiwayatPerawatan.java      |  19 +-
+ upgrade_perencanaan_penilaian_medis_igd.sql |  30 +++
+ 6 files changed, 565 insertions(+), 31 deletions(-)
+ create mode 100644 upgrade_perencanaan_penilaian_medis_igd.sql
+
+diff --git a/report/rptCetakPenilaianAwalMedisIGD.jasper b/report/rptCetakPenilaianAwalMedisIGD.jasper
+index 113053c2c24cf67159832f2351541f2d057be54a..42be352c436f30725a62f4e400d374f778fdc19b 100644
+GIT binary patch
+literal 126107
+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
+I>(ML!4>g^6I{*Lx
+
+literal 112375
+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
+TVfn2)+%a_U;D;Y=fk*xiZZ|>7
+
+diff --git a/report/rptCetakPenilaianAwalMedisIGD.jrxml b/report/rptCetakPenilaianAwalMedisIGD.jrxml
+index 299583f..29aa309 100644
+--- a/report/rptCetakPenilaianAwalMedisIGD.jrxml
++++ b/report/rptCetakPenilaianAwalMedisIGD.jrxml
+@@ -37,7 +37,7 @@ penilaian_medis_igd.suhu,penilaian_medis_igd.spo,penilaian_medis_igd.bb,penilaia
+ penilaian_medis_igd.kepala,penilaian_medis_igd.mata,penilaian_medis_igd.gigi,penilaian_medis_igd.leher,
+ penilaian_medis_igd.thoraks,penilaian_medis_igd.abdomen,penilaian_medis_igd.ekstremitas,penilaian_medis_igd.genital,penilaian_medis_igd.ket_fisik,
+ penilaian_medis_igd.ket_lokalis,penilaian_medis_igd.ekg,penilaian_medis_igd.rad,penilaian_medis_igd.lab,penilaian_medis_igd.diagnosis,
+-penilaian_medis_igd.tata,dokter.nm_dokter from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis 
++penilaian_medis_igd.perencanaan,penilaian_medis_igd.tata,dokter.nm_dokter from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis 
+ inner join penilaian_medis_igd on reg_periksa.no_rawat=penilaian_medis_igd.no_rawat 
+ inner join dokter on penilaian_medis_igd.kd_dokter=dokter.kd_dokter]]>
+ 	</queryString>
+@@ -258,6 +258,12 @@ inner join dokter on penilaian_medis_igd.kd_dokter=dokter.kd_dokter]]>
+ 		<property name="com.jaspersoft.studio.field.tree.path" value="penilaian_medis_igd"/>
+ 		<fieldDescription><![CDATA[]]></fieldDescription>
+ 	</field>
++	<field name="perencanaan" class="java.lang.String">
++		<property name="com.jaspersoft.studio.field.name" value="perencanaan"/>
++		<property name="com.jaspersoft.studio.field.label" value="perencanaan"/>
++		<property name="com.jaspersoft.studio.field.tree.path" value="penilaian_medis_igd"/>
++		<fieldDescription><![CDATA[]]></fieldDescription>
++	</field>
+ 	<field name="tata" class="java.lang.String">
+ 		<property name="com.jaspersoft.studio.field.name" value="tata"/>
+ 		<property name="com.jaspersoft.studio.field.label" value="tata"/>
+@@ -1249,9 +1255,230 @@ inner join dokter on penilaian_medis_igd.kd_dokter=dokter.kd_dokter]]>
+ 				</graphicElement>
+ 			</line>
+ 		</band>
+-		<band height="145">
++		<band height="31">
++			<staticText>
++				<reportElement positionType="Float" x="3" y="3" width="247" height="11" uuid="5b0f2c41-1c33-4a2e-9d61-6a2f5f0b7d10">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Left" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="8" isBold="true"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<text><![CDATA[VI. PERENCANAAN]]></text>
++			</staticText>
++			<rectangle>
++				<reportElement positionType="Float" x="3" y="17" width="6" height="6" uuid="4160601d-b8c9-4e19-8a85-f55eea51f5d5">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<graphicElement>
++					<pen lineWidth="0.5" lineStyle="Solid"/>
++				</graphicElement>
++			</rectangle>
++			<textField>
++				<reportElement positionType="Float" x="2" y="15" width="8" height="10" uuid="483d9472-58b6-4a3b-86c9-dddeb3a7de9c">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Center" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="6.5" isBold="true"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<textFieldExpression><![CDATA[$F{perencanaan}.contains("Preventif")?"\u221A":""]]></textFieldExpression>
++			</textField>
++			<staticText>
++				<reportElement positionType="Float" x="12" y="15" width="34" height="10" uuid="450ee4f3-71e0-46e9-bf77-bcca9b991e1f">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Left" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="8" isBold="false"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<text><![CDATA[Preventif]]></text>
++			</staticText>
++			<rectangle>
++				<reportElement positionType="Float" x="106" y="17" width="6" height="6" uuid="446b19da-9cca-4556-ab50-7143f65218c1">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<graphicElement>
++					<pen lineWidth="0.5" lineStyle="Solid"/>
++				</graphicElement>
++			</rectangle>
++			<textField>
++				<reportElement positionType="Float" x="105" y="15" width="8" height="10" uuid="7cb14c79-4c32-4608-8f82-1116a0cf60ce">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Center" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="6.5" isBold="true"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<textFieldExpression><![CDATA[$F{perencanaan}.contains("Promotif")?"\u221A":""]]></textFieldExpression>
++			</textField>
++			<staticText>
++				<reportElement positionType="Float" x="115" y="15" width="33" height="10" uuid="8b6be1c5-de29-40f8-b675-00fb0f3d580c">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Left" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="8" isBold="false"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<text><![CDATA[Promotif]]></text>
++			</staticText>
++			<rectangle>
++				<reportElement positionType="Float" x="208" y="17" width="6" height="6" uuid="6b91226f-1e4e-42c4-80cf-ca8254099e42">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<graphicElement>
++					<pen lineWidth="0.5" lineStyle="Solid"/>
++				</graphicElement>
++			</rectangle>
++			<textField>
++				<reportElement positionType="Float" x="207" y="15" width="8" height="10" uuid="ed4be469-22f9-4ff2-8e05-046706cac351">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Center" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="6.5" isBold="true"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<textFieldExpression><![CDATA[$F{perencanaan}.contains("Kuratif")?"\u221A":""]]></textFieldExpression>
++			</textField>
++			<staticText>
++				<reportElement positionType="Float" x="217" y="15" width="27" height="10" uuid="50d6dfab-f60c-4403-a006-340cd3756973">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Left" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="8" isBold="false"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<text><![CDATA[Kuratif]]></text>
++			</staticText>
++			<rectangle>
++				<reportElement positionType="Float" x="304" y="17" width="6" height="6" uuid="12f8f32e-e9e2-4672-9e6b-fed255b16b88">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<graphicElement>
++					<pen lineWidth="0.5" lineStyle="Solid"/>
++				</graphicElement>
++			</rectangle>
++			<textField>
++				<reportElement positionType="Float" x="303" y="15" width="8" height="10" uuid="91b1ff09-c724-4d61-98cf-a3276967688b">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Center" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="6.5" isBold="true"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<textFieldExpression><![CDATA[$F{perencanaan}.contains("Rehabilitatif")?"\u221A":""]]></textFieldExpression>
++			</textField>
++			<staticText>
++				<reportElement positionType="Float" x="313" y="15" width="45" height="10" uuid="bd75d637-66a3-44c7-9da8-d15f99c51127">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Left" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="8" isBold="false"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<text><![CDATA[Rehabilitatif]]></text>
++			</staticText>
++			<rectangle>
++				<reportElement positionType="Float" x="418" y="17" width="6" height="6" uuid="70f56ecc-e1df-4062-a944-eb0af6c09987">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<graphicElement>
++					<pen lineWidth="0.5" lineStyle="Solid"/>
++				</graphicElement>
++			</rectangle>
++			<textField>
++				<reportElement positionType="Float" x="417" y="15" width="8" height="10" uuid="506706fc-06eb-4ee9-8e24-93eb4e02429f">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Center" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="6.5" isBold="true"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<textFieldExpression><![CDATA[$F{perencanaan}.contains("Intensif")?"\u221A":""]]></textFieldExpression>
++			</textField>
++			<staticText>
++				<reportElement positionType="Float" x="427" y="15" width="30" height="10" uuid="64c8a381-c835-4024-bd09-34fd200be8b5">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Left" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="8" isBold="false"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<text><![CDATA[Intensif]]></text>
++			</staticText>
++			<rectangle>
++				<reportElement positionType="Float" x="517" y="17" width="6" height="6" uuid="99f2050b-6c00-44e4-bb97-8852b04eeda7">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<graphicElement>
++					<pen lineWidth="0.5" lineStyle="Solid"/>
++				</graphicElement>
++			</rectangle>
++			<textField>
++				<reportElement positionType="Float" x="516" y="15" width="8" height="10" uuid="fc70b79e-5a20-493b-975a-e700b0750bad">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Center" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="6.5" isBold="true"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<textFieldExpression><![CDATA[$F{perencanaan}.contains("Paliatif")?"\u221A":""]]></textFieldExpression>
++			</textField>
++			<staticText>
++				<reportElement positionType="Float" x="526" y="15" width="27" height="10" uuid="054daa65-7652-434f-a2a7-e3791102ab2f">
++					<property name="com.jaspersoft.studio.unit.x" value="px"/>
++					<property name="com.jaspersoft.studio.unit.height" value="px"/>
++				</reportElement>
++				<textElement textAlignment="Left" verticalAlignment="Middle">
++					<font fontName="Tahoma" size="8" isBold="false"/>
++					<paragraph lineSpacing="Single"/>
++				</textElement>
++				<text><![CDATA[Paliatif]]></text>
++			</staticText>
++			<line>
++				<reportElement positionType="Float" x="0" y="30" width="557" height="1" uuid="3c5a9b64-4e15-4c88-9053-2f7d8b6a4e32"/>
++				<graphicElement>
++					<pen lineWidth="0.75" lineStyle="Solid"/>
++				</graphicElement>
++			</line>
++			<line>
++				<reportElement positionType="Float" stretchType="RelativeToBandHeight" x="556" y="0" width="1" height="31" uuid="9d6e1f73-5a26-4d9a-b1c4-8e2f7c0d3a43">
++					<property name="com.jaspersoft.studio.unit.y" value="px"/>
++				</reportElement>
++				<graphicElement>
++					<pen lineWidth="1.0" lineStyle="Solid"/>
++				</graphicElement>
++			</line>
++			<line>
++				<reportElement positionType="Float" stretchType="RelativeToBandHeight" x="0" y="0" width="1" height="31" uuid="0a7f2e84-6b37-4eab-82d5-9f3a8d1e5b54">
++					<property name="com.jaspersoft.studio.unit.y" value="px"/>
++				</reportElement>
++				<graphicElement>
++					<pen lineWidth="1.0" lineStyle="Solid"/>
++				</graphicElement>
++			</line>
++		</band>
++		<band height="30">
+ 			<textField isStretchWithOverflow="true">
+-				<reportElement positionType="Float" x="3" y="17" width="550" height="124" uuid="1d346b8e-53ea-457f-b6d0-460ee30e034d">
++				<reportElement positionType="Float" x="3" y="18" width="550" height="10" uuid="1d346b8e-53ea-457f-b6d0-460ee30e034d">
+ 					<property name="com.jaspersoft.studio.unit.height" value="px"/>
+ 				</reportElement>
+ 				<textElement verticalAlignment="Top">
+@@ -1269,16 +1496,38 @@ inner join dokter on penilaian_medis_igd.kd_dokter=dokter.kd_dokter]]>
+ 					<font fontName="Tahoma" size="8" isBold="true"/>
+ 					<paragraph lineSpacing="Single"/>
+ 				</textElement>
+-				<text><![CDATA[VI. TATALAKSANA]]></text>
++				<text><![CDATA[VII. TATALAKSANA]]></text>
+ 			</staticText>
+ 			<line>
+-				<reportElement positionType="Float" x="0" y="144" width="557" height="1" uuid="554b2ed8-96c2-4283-b99d-499c8dd939f6"/>
++				<reportElement positionType="Float" x="0" y="16" width="557" height="1" uuid="b7e3c1a9-4d52-4f8e-9a61-2c8f0e5d7b13"/>
++				<graphicElement>
++					<pen lineWidth="0.75" lineStyle="Solid"/>
++				</graphicElement>
++			</line>
++			<line>
++				<reportElement positionType="Float" stretchType="RelativeToBandHeight" x="0" y="16" width="1" height="13" uuid="c4d2e8b0-5a63-4c9f-8b72-3d9e1f6c8a24">
++					<property name="com.jaspersoft.studio.unit.y" value="px"/>
++				</reportElement>
++				<graphicElement>
++					<pen lineWidth="0.75" lineStyle="Solid"/>
++				</graphicElement>
++			</line>
++			<line>
++				<reportElement positionType="Float" stretchType="RelativeToBandHeight" x="556" y="16" width="1" height="13" uuid="d5e3f9c1-6b74-4da0-9c83-4eaf207d9b35">
++					<property name="com.jaspersoft.studio.unit.y" value="px"/>
++				</reportElement>
++				<graphicElement>
++					<pen lineWidth="0.75" lineStyle="Solid"/>
++				</graphicElement>
++			</line>
++			<line>
++				<reportElement positionType="Float" x="0" y="29" width="557" height="1" uuid="554b2ed8-96c2-4283-b99d-499c8dd939f6"/>
+ 				<graphicElement>
+ 					<pen lineWidth="0.75" lineStyle="Solid"/>
+ 				</graphicElement>
+ 			</line>
+ 			<line>
+-				<reportElement positionType="Float" stretchType="RelativeToBandHeight" x="556" y="0" width="1" height="144" uuid="210370e1-5699-4071-8263-4c2be50deca7">
++				<reportElement positionType="Float" stretchType="RelativeToBandHeight" x="556" y="0" width="1" height="30" uuid="210370e1-5699-4071-8263-4c2be50deca7">
+ 					<property name="com.jaspersoft.studio.unit.y" value="px"/>
+ 				</reportElement>
+ 				<graphicElement>
+@@ -1286,7 +1535,7 @@ inner join dokter on penilaian_medis_igd.kd_dokter=dokter.kd_dokter]]>
+ 				</graphicElement>
+ 			</line>
+ 			<line>
+-				<reportElement positionType="Float" stretchType="RelativeToBandHeight" x="0" y="0" width="1" height="144" uuid="dde71b26-e638-4dde-824c-95453d8aff8c">
++				<reportElement positionType="Float" stretchType="RelativeToBandHeight" x="0" y="0" width="1" height="30" uuid="dde71b26-e638-4dde-824c-95453d8aff8c">
+ 					<property name="com.jaspersoft.studio.unit.y" value="px"/>
+ 				</reportElement>
+ 				<graphicElement>
+diff --git a/src/rekammedis/RMPenilaianAwalMedisIGD.form b/src/rekammedis/RMPenilaianAwalMedisIGD.form
+index 59bfbad..f9073be 100755
+--- a/src/rekammedis/RMPenilaianAwalMedisIGD.form
++++ b/src/rekammedis/RMPenilaianAwalMedisIGD.form
+@@ -324,7 +324,7 @@
+                         </Property>
+                         <Property name="name" type="java.lang.String" value="FormInput" noResource="true"/>
+                         <Property name="preferredSize" type="java.awt.Dimension" editor="org.netbeans.beaninfo.editors.DimensionEditor">
+-                          <Dimension value="[870, 1383]"/>
++                          <Dimension value="[870, 1443]"/>
+                         </Property>
+                       </Properties>
+ 
+@@ -1756,7 +1756,7 @@
+                           </Properties>
+                           <Constraints>
+                             <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
+-                              <AbsoluteConstraints x="44" y="1070" width="810" height="303"/>
++                              <AbsoluteConstraints x="44" y="1130" width="810" height="303"/>
+                             </Constraint>
+                           </Constraints>
+ 
+@@ -1782,12 +1782,125 @@
+                         <Component class="widget.Label" name="jLabel103">
+                           <Properties>
+                             <Property name="horizontalAlignment" type="int" value="2"/>
+-                            <Property name="text" type="java.lang.String" value="VI. TATALAKSANA"/>
++                            <Property name="text" type="java.lang.String" value="VII. TATALAKSANA"/>
+                             <Property name="name" type="java.lang.String" value="jLabel103" noResource="true"/>
+                           </Properties>
+                           <Constraints>
+                             <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
+-                              <AbsoluteConstraints x="10" y="1050" width="190" height="23"/>
++                              <AbsoluteConstraints x="10" y="1110" width="190" height="23"/>
++                            </Constraint>
++                          </Constraints>
++                        </Component>
++                        <Component class="javax.swing.JSeparator" name="jSeparator17">
++                          <Properties>
++                            <Property name="background" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
++                              <Color blue="ea" green="f4" red="ef" type="rgb"/>
++                            </Property>
++                            <Property name="foreground" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
++                              <Color blue="ea" green="f4" red="ef" type="rgb"/>
++                            </Property>
++                            <Property name="border" type="javax.swing.border.Border" editor="org.netbeans.modules.form.editors2.BorderEditor">
++                              <Border info="org.netbeans.modules.form.compat2.border.LineBorderInfo">
++                                <LineBorder>
++                                  <Color PropertyName="color" blue="ea" green="f4" red="ef" type="rgb"/>
++                                </LineBorder>
++                              </Border>
++                            </Property>
++                            <Property name="name" type="java.lang.String" value="jSeparator17" noResource="true"/>
++                          </Properties>
++                          <Constraints>
++                            <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
++                              <AbsoluteConstraints x="0" y="1110" width="880" height="1"/>
++                            </Constraint>
++                          </Constraints>
++                        </Component>
++                        <Component class="widget.Label" name="jLabel104">
++                          <Properties>
++                            <Property name="horizontalAlignment" type="int" value="2"/>
++                            <Property name="text" type="java.lang.String" value="VI. PERENCANAAN"/>
++                            <Property name="name" type="java.lang.String" value="jLabel104" noResource="true"/>
++                          </Properties>
++                          <Constraints>
++                            <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
++                              <AbsoluteConstraints x="10" y="1050" width="260" height="23"/>
++                            </Constraint>
++                          </Constraints>
++                        </Component>
++                        <Component class="widget.CekBox" name="CekPreventif">
++                          <Properties>
++                            <Property name="horizontalAlignment" type="int" value="2"/>
++                            <Property name="horizontalTextPosition" type="int" value="4"/>
++                            <Property name="text" type="java.lang.String" value="Preventif"/>
++                            <Property name="name" type="java.lang.String" value="CekPreventif" noResource="true"/>
++                          </Properties>
++                          <Constraints>
++                            <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
++                              <AbsoluteConstraints x="44" y="1075" width="130" height="23"/>
++                            </Constraint>
++                          </Constraints>
++                        </Component>
++                        <Component class="widget.CekBox" name="CekPromotif">
++                          <Properties>
++                            <Property name="horizontalAlignment" type="int" value="2"/>
++                            <Property name="horizontalTextPosition" type="int" value="4"/>
++                            <Property name="text" type="java.lang.String" value="Promotif"/>
++                            <Property name="name" type="java.lang.String" value="CekPromotif" noResource="true"/>
++                          </Properties>
++                          <Constraints>
++                            <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
++                              <AbsoluteConstraints x="190" y="1075" width="130" height="23"/>
++                            </Constraint>
++                          </Constraints>
++                        </Component>
++                        <Component class="widget.CekBox" name="CekKuratif">
++                          <Properties>
++                            <Property name="horizontalAlignment" type="int" value="2"/>
++                            <Property name="horizontalTextPosition" type="int" value="4"/>
++                            <Property name="text" type="java.lang.String" value="Kuratif"/>
++                            <Property name="name" type="java.lang.String" value="CekKuratif" noResource="true"/>
++                          </Properties>
++                          <Constraints>
++                            <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
++                              <AbsoluteConstraints x="336" y="1075" width="130" height="23"/>
++                            </Constraint>
++                          </Constraints>
++                        </Component>
++                        <Component class="widget.CekBox" name="CekRehabilitatif">
++                          <Properties>
++                            <Property name="horizontalAlignment" type="int" value="2"/>
++                            <Property name="horizontalTextPosition" type="int" value="4"/>
++                            <Property name="text" type="java.lang.String" value="Rehabilitatif"/>
++                            <Property name="name" type="java.lang.String" value="CekRehabilitatif" noResource="true"/>
++                          </Properties>
++                          <Constraints>
++                            <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
++                              <AbsoluteConstraints x="482" y="1075" width="160" height="23"/>
++                            </Constraint>
++                          </Constraints>
++                        </Component>
++                        <Component class="widget.CekBox" name="CekIntensif">
++                          <Properties>
++                            <Property name="horizontalAlignment" type="int" value="2"/>
++                            <Property name="horizontalTextPosition" type="int" value="4"/>
++                            <Property name="text" type="java.lang.String" value="Intensif"/>
++                            <Property name="name" type="java.lang.String" value="CekIntensif" noResource="true"/>
++                          </Properties>
++                          <Constraints>
++                            <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
++                              <AbsoluteConstraints x="650" y="1075" width="105" height="23"/>
++                            </Constraint>
++                          </Constraints>
++                        </Component>
++                        <Component class="widget.CekBox" name="CekPaliatif">
++                          <Properties>
++                            <Property name="horizontalAlignment" type="int" value="2"/>
++                            <Property name="horizontalTextPosition" type="int" value="4"/>
++                            <Property name="text" type="java.lang.String" value="Paliatif"/>
++                            <Property name="name" type="java.lang.String" value="CekPaliatif" noResource="true"/>
++                          </Properties>
++                          <Constraints>
++                            <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
++                              <AbsoluteConstraints x="760" y="1075" width="105" height="23"/>
+                             </Constraint>
+                           </Constraints>
+                         </Component>
+diff --git a/src/rekammedis/RMPenilaianAwalMedisIGD.java b/src/rekammedis/RMPenilaianAwalMedisIGD.java
+index a4efe21..7280759 100755
+--- a/src/rekammedis/RMPenilaianAwalMedisIGD.java
++++ b/src/rekammedis/RMPenilaianAwalMedisIGD.java
+@@ -71,7 +71,7 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+         tabMode=new DefaultTableModel(null,new Object[]{
+             "No.Rawat","No.RM","Nama Pasien","Tgl.Lahir","J.K.","Kode Dokter","Nama Dokter","Tanggal","Anamnesis","Hubungan","Keluhan Utama","Riwayat Penyakit Sekarang","Riwayat Penyakit Dahulu",
+             "Riwayat Penyakit Keluarga","Riwayat Penggunakan Obat","Riwayat Alergi","Keadaan Umum","GCS","Kesadaran","TD(mmHg)","Nadi(x/menit)","RR(x/menit)","Suhu","SpO2","BB(Kg)","TB(cm)","Kepala",
+-            "Mata","Gigi & Mulut","Leher","Thoraks","Abdomen","Genital & Anus","Ekstremitas","Ket.Pemeriksaan Fisik","Ket.Status Lokalis","EKG","Radiologi","Laborat","Diagnosis/Asesmen","Tatalaksana"
++            "Mata","Gigi & Mulut","Leher","Thoraks","Abdomen","Genital & Anus","Ekstremitas","Ket.Pemeriksaan Fisik","Ket.Status Lokalis","EKG","Radiologi","Laborat","Diagnosis/Asesmen","Perencanaan","Tatalaksana"
+         }){
+               @Override public boolean isCellEditable(int rowIndex, int colIndex){return false;}
+         };
+@@ -80,7 +80,7 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+         tbObat.setPreferredScrollableViewportSize(new Dimension(500,500));
+         tbObat.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+ 
+-        for (i = 0; i < 41; i++) {
++        for (i = 0; i < 42; i++) {
+             TableColumn column = tbObat.getColumnModel().getColumn(i);
+             if(i==0){
+                 column.setPreferredWidth(105);
+@@ -163,6 +163,8 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+             }else if(i==39){
+                 column.setPreferredWidth(150);
+             }else if(i==40){
++                column.setPreferredWidth(200);
++            }else if(i==41){
+                 column.setPreferredWidth(300);
+             }
+         }
+@@ -337,6 +339,14 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+         Diagnosis = new widget.TextArea();
+         jSeparator16 = new javax.swing.JSeparator();
+         jLabel102 = new widget.Label();
++        jSeparator17 = new javax.swing.JSeparator();
++        jLabel104 = new widget.Label();
++        CekPreventif = new widget.CekBox();
++        CekPromotif = new widget.CekBox();
++        CekKuratif = new widget.CekBox();
++        CekRehabilitatif = new widget.CekBox();
++        CekIntensif = new widget.CekBox();
++        CekPaliatif = new widget.CekBox();
+         scrollPane13 = new widget.ScrollPane();
+         Tatalaksana = new widget.TextArea();
+         jLabel103 = new widget.Label();
+@@ -548,7 +558,7 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+         FormInput.setBackground(new java.awt.Color(255, 255, 255));
+         FormInput.setBorder(null);
+         FormInput.setName("FormInput"); // NOI18N
+-        FormInput.setPreferredSize(new java.awt.Dimension(870, 1383));
++        FormInput.setPreferredSize(new java.awt.Dimension(870, 1443));
+         FormInput.setLayout(null);
+ 
+         TNoRw.setHighlighter(null);
+@@ -1261,13 +1271,68 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+         scrollPane13.setViewportView(Tatalaksana);
+ 
+         FormInput.add(scrollPane13);
+-        scrollPane13.setBounds(44, 1070, 810, 303);
++        scrollPane13.setBounds(44, 1130, 810, 303);
+ 
+         jLabel103.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+-        jLabel103.setText("VI. TATALAKSANA");
++        jLabel103.setText("VII. TATALAKSANA");
+         jLabel103.setName("jLabel103"); // NOI18N
+         FormInput.add(jLabel103);
+-        jLabel103.setBounds(10, 1050, 190, 23);
++        jLabel103.setBounds(10, 1110, 190, 23);
++
++        jSeparator17.setBackground(new java.awt.Color(239, 244, 234));
++        jSeparator17.setForeground(new java.awt.Color(239, 244, 234));
++        jSeparator17.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(239, 244, 234)));
++        jSeparator17.setName("jSeparator17"); // NOI18N
++        FormInput.add(jSeparator17);
++        jSeparator17.setBounds(0, 1110, 880, 1);
++
++        jLabel104.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
++        jLabel104.setText("VI. PERENCANAAN");
++        jLabel104.setName("jLabel104"); // NOI18N
++        FormInput.add(jLabel104);
++        jLabel104.setBounds(10, 1050, 260, 23);
++
++        CekPreventif.setText("Preventif");
++        CekPreventif.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
++        CekPreventif.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
++        CekPreventif.setName("CekPreventif"); // NOI18N
++        FormInput.add(CekPreventif);
++        CekPreventif.setBounds(44, 1075, 130, 23);
++
++        CekPromotif.setText("Promotif");
++        CekPromotif.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
++        CekPromotif.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
++        CekPromotif.setName("CekPromotif"); // NOI18N
++        FormInput.add(CekPromotif);
++        CekPromotif.setBounds(190, 1075, 130, 23);
++
++        CekKuratif.setText("Kuratif");
++        CekKuratif.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
++        CekKuratif.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
++        CekKuratif.setName("CekKuratif"); // NOI18N
++        FormInput.add(CekKuratif);
++        CekKuratif.setBounds(336, 1075, 130, 23);
++
++        CekRehabilitatif.setText("Rehabilitatif");
++        CekRehabilitatif.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
++        CekRehabilitatif.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
++        CekRehabilitatif.setName("CekRehabilitatif"); // NOI18N
++        FormInput.add(CekRehabilitatif);
++        CekRehabilitatif.setBounds(482, 1075, 160, 23);
++
++        CekIntensif.setText("Intensif");
++        CekIntensif.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
++        CekIntensif.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
++        CekIntensif.setName("CekIntensif"); // NOI18N
++        FormInput.add(CekIntensif);
++        CekIntensif.setBounds(650, 1075, 105, 23);
++
++        CekPaliatif.setText("Paliatif");
++        CekPaliatif.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
++        CekPaliatif.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
++        CekPaliatif.setName("CekPaliatif"); // NOI18N
++        FormInput.add(CekPaliatif);
++        CekPaliatif.setBounds(760, 1075, 105, 23);
+ 
+         label11.setText("Tanggal :");
+         label11.setName("label11"); // NOI18N
+@@ -1661,6 +1726,7 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+                         "<td valign='middle' bgcolor='#FFFAFA' align='center' width='170px'><b>Radiologi</b></td>"+
+                         "<td valign='middle' bgcolor='#FFFAFA' align='center' width='170px'><b>Laborat</b></td>"+
+                         "<td valign='middle' bgcolor='#FFFAFA' align='center' width='150px'><b>Diagnosis/Asesmen</b></td>"+
++                        "<td valign='middle' bgcolor='#FFFAFA' align='center' width='200px'><b>Perencanaan</b></td>"+
+                         "<td valign='middle' bgcolor='#FFFAFA' align='center' width='300px'><b>Tatalaksana</b></td>"+
+                     "</tr>"
+                 );
+@@ -1707,7 +1773,8 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+                             "<td valign='top'>"+tbObat.getValueAt(i,37).toString()+"</td>"+
+                             "<td valign='top'>"+tbObat.getValueAt(i,38).toString()+"</td>"+
+                             "<td valign='top'>"+tbObat.getValueAt(i,39).toString()+"</td>"+
+-                            "<td valign='top'>"+tbObat.getValueAt(i,40).toString()+"</td>"+ 
++                            "<td valign='top'>"+tbObat.getValueAt(i,40).toString()+"</td>"+
++                            "<td valign='top'>"+tbObat.getValueAt(i,41).toString()+"</td>"+ 
+                         "</tr>");
+                 }
+                 LoadHTML.setText(
+@@ -2012,7 +2079,7 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+                 "penilaian_medis_igd.kd_dokter,penilaian_medis_igd.anamnesis,penilaian_medis_igd.hubungan,penilaian_medis_igd.keluhan_utama,penilaian_medis_igd.rps,penilaian_medis_igd.rpk,penilaian_medis_igd.rpd,penilaian_medis_igd.rpo,penilaian_medis_igd.alergi,"+
+                 "penilaian_medis_igd.keadaan,penilaian_medis_igd.gcs,penilaian_medis_igd.kesadaran,penilaian_medis_igd.td,penilaian_medis_igd.nadi,penilaian_medis_igd.rr,penilaian_medis_igd.suhu,penilaian_medis_igd.spo,penilaian_medis_igd.bb,penilaian_medis_igd.tb,"+
+                 "penilaian_medis_igd.kepala,penilaian_medis_igd.mata,penilaian_medis_igd.gigi,penilaian_medis_igd.leher,penilaian_medis_igd.thoraks,penilaian_medis_igd.abdomen,penilaian_medis_igd.ekstremitas,penilaian_medis_igd.genital,penilaian_medis_igd.ket_fisik,"+
+-                "penilaian_medis_igd.ket_lokalis,penilaian_medis_igd.ekg,penilaian_medis_igd.rad,penilaian_medis_igd.lab,penilaian_medis_igd.diagnosis,penilaian_medis_igd.tata,dokter.nm_dokter "+
++                "penilaian_medis_igd.ket_lokalis,penilaian_medis_igd.ekg,penilaian_medis_igd.rad,penilaian_medis_igd.lab,penilaian_medis_igd.diagnosis,penilaian_medis_igd.perencanaan,penilaian_medis_igd.tata,dokter.nm_dokter "+
+                 "from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis "+
+                 "inner join penilaian_medis_igd on reg_periksa.no_rawat=penilaian_medis_igd.no_rawat "+
+                 "inner join dokter on penilaian_medis_igd.kd_dokter=dokter.kd_dokter where penilaian_medis_igd.no_rawat='"+tbObat.getValueAt(tbObat.getSelectedRow(),0).toString()+"'",param);
+@@ -2142,6 +2209,13 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+     private widget.Label jLabel101;
+     private widget.Label jLabel102;
+     private widget.Label jLabel103;
++    private widget.Label jLabel104;
++    private widget.CekBox CekPreventif;
++    private widget.CekBox CekPromotif;
++    private widget.CekBox CekKuratif;
++    private widget.CekBox CekRehabilitatif;
++    private widget.CekBox CekIntensif;
++    private widget.CekBox CekPaliatif;
+     private widget.Label jLabel11;
+     private widget.Label jLabel12;
+     private widget.Label jLabel13;
+@@ -2193,6 +2267,7 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+     private javax.swing.JSeparator jSeparator14;
+     private javax.swing.JSeparator jSeparator15;
+     private javax.swing.JSeparator jSeparator16;
++    private javax.swing.JSeparator jSeparator17;
+     private widget.Label label11;
+     private widget.Label label14;
+     private widget.panelisi panelGlass8;
+@@ -2222,7 +2297,7 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+                         "penilaian_medis_igd.kd_dokter,penilaian_medis_igd.anamnesis,penilaian_medis_igd.hubungan,penilaian_medis_igd.keluhan_utama,penilaian_medis_igd.rps,penilaian_medis_igd.rpk,penilaian_medis_igd.rpd,penilaian_medis_igd.rpo,penilaian_medis_igd.alergi,"+
+                         "penilaian_medis_igd.keadaan,penilaian_medis_igd.gcs,penilaian_medis_igd.kesadaran,penilaian_medis_igd.td,penilaian_medis_igd.nadi,penilaian_medis_igd.rr,penilaian_medis_igd.suhu,penilaian_medis_igd.spo,penilaian_medis_igd.bb,penilaian_medis_igd.tb,"+
+                         "penilaian_medis_igd.kepala,penilaian_medis_igd.mata,penilaian_medis_igd.gigi,penilaian_medis_igd.leher,penilaian_medis_igd.thoraks,penilaian_medis_igd.abdomen,penilaian_medis_igd.ekstremitas,penilaian_medis_igd.genital,penilaian_medis_igd.ket_fisik,"+
+-                        "penilaian_medis_igd.ket_lokalis,penilaian_medis_igd.ekg,penilaian_medis_igd.rad,penilaian_medis_igd.lab,penilaian_medis_igd.diagnosis,penilaian_medis_igd.tata,dokter.nm_dokter "+
++                        "penilaian_medis_igd.ket_lokalis,penilaian_medis_igd.ekg,penilaian_medis_igd.rad,penilaian_medis_igd.lab,penilaian_medis_igd.diagnosis,penilaian_medis_igd.perencanaan,penilaian_medis_igd.tata,dokter.nm_dokter "+
+                         "from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis "+
+                         "inner join penilaian_medis_igd on reg_periksa.no_rawat=penilaian_medis_igd.no_rawat "+
+                         "inner join dokter on penilaian_medis_igd.kd_dokter=dokter.kd_dokter where "+
+@@ -2233,7 +2308,7 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+                         "penilaian_medis_igd.kd_dokter,penilaian_medis_igd.anamnesis,penilaian_medis_igd.hubungan,penilaian_medis_igd.keluhan_utama,penilaian_medis_igd.rps,penilaian_medis_igd.rpk,penilaian_medis_igd.rpd,penilaian_medis_igd.rpo,penilaian_medis_igd.alergi,"+
+                         "penilaian_medis_igd.keadaan,penilaian_medis_igd.gcs,penilaian_medis_igd.kesadaran,penilaian_medis_igd.td,penilaian_medis_igd.nadi,penilaian_medis_igd.rr,penilaian_medis_igd.suhu,penilaian_medis_igd.spo,penilaian_medis_igd.bb,penilaian_medis_igd.tb,"+
+                         "penilaian_medis_igd.kepala,penilaian_medis_igd.mata,penilaian_medis_igd.gigi,penilaian_medis_igd.leher,penilaian_medis_igd.thoraks,penilaian_medis_igd.abdomen,penilaian_medis_igd.ekstremitas,penilaian_medis_igd.genital,penilaian_medis_igd.ket_fisik,"+
+-                        "penilaian_medis_igd.ket_lokalis,penilaian_medis_igd.ekg,penilaian_medis_igd.rad,penilaian_medis_igd.lab,penilaian_medis_igd.diagnosis,penilaian_medis_igd.tata,dokter.nm_dokter "+
++                        "penilaian_medis_igd.ket_lokalis,penilaian_medis_igd.ekg,penilaian_medis_igd.rad,penilaian_medis_igd.lab,penilaian_medis_igd.diagnosis,penilaian_medis_igd.perencanaan,penilaian_medis_igd.tata,dokter.nm_dokter "+
+                         "from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis "+
+                         "inner join penilaian_medis_igd on reg_periksa.no_rawat=penilaian_medis_igd.no_rawat "+
+                         "inner join dokter on penilaian_medis_igd.kd_dokter=dokter.kd_dokter where "+
+@@ -2261,7 +2336,8 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+                         rs.getString("anamnesis"),rs.getString("hubungan"),rs.getString("keluhan_utama"),rs.getString("rps"),rs.getString("rpd"),rs.getString("rpk"),rs.getString("rpo"),rs.getString("alergi"),
+                         rs.getString("keadaan"),rs.getString("gcs"),rs.getString("kesadaran"),rs.getString("td"),rs.getString("nadi"),rs.getString("rr"),rs.getString("suhu"),rs.getString("spo"),rs.getString("bb"),
+                         rs.getString("tb"),rs.getString("kepala"),rs.getString("mata"),rs.getString("gigi"),rs.getString("leher"),rs.getString("thoraks"),rs.getString("abdomen"),rs.getString("genital"),
+-                        rs.getString("ekstremitas"),rs.getString("ket_fisik"),rs.getString("ket_lokalis"),rs.getString("ekg"),rs.getString("rad"),rs.getString("lab"),rs.getString("diagnosis"),rs.getString("tata")
++                        rs.getString("ekstremitas"),rs.getString("ket_fisik"),rs.getString("ket_lokalis"),rs.getString("ekg"),rs.getString("rad"),rs.getString("lab"),rs.getString("diagnosis"),
++                        rs.getString("perencanaan"),rs.getString("tata")
+                     });
+                 }
+             } catch (Exception e) {
+@@ -2281,6 +2357,54 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+         LCount.setText(""+tabMode.getRowCount());
+     }
+ 
++    private String getPerencanaan() {
++        StringBuilder hasil = new StringBuilder();
++        if(CekPreventif.isSelected()==true){
++            hasil.append("Preventif");
++        }
++        if(CekPromotif.isSelected()==true){
++            if(hasil.length()>0){
++                hasil.append(",");
++            }
++            hasil.append("Promotif");
++        }
++        if(CekKuratif.isSelected()==true){
++            if(hasil.length()>0){
++                hasil.append(",");
++            }
++            hasil.append("Kuratif");
++        }
++        if(CekRehabilitatif.isSelected()==true){
++            if(hasil.length()>0){
++                hasil.append(",");
++            }
++            hasil.append("Rehabilitatif");
++        }
++        if(CekIntensif.isSelected()==true){
++            if(hasil.length()>0){
++                hasil.append(",");
++            }
++            hasil.append("Intensif");
++        }
++        if(CekPaliatif.isSelected()==true){
++            if(hasil.length()>0){
++                hasil.append(",");
++            }
++            hasil.append("Paliatif");
++        }
++        return hasil.toString();
++    }
++
++    private void setPerencanaan(String nilai) {
++        String data=nilai==null?"":nilai;
++        CekPreventif.setSelected(data.contains("Preventif"));
++        CekPromotif.setSelected(data.contains("Promotif"));
++        CekKuratif.setSelected(data.contains("Kuratif"));
++        CekRehabilitatif.setSelected(data.contains("Rehabilitatif"));
++        CekIntensif.setSelected(data.contains("Intensif"));
++        CekPaliatif.setSelected(data.contains("Paliatif"));
++    }
++
+     public void emptTeks() {
+         Anamnesis.setSelectedIndex(0);
+         Hubungan.setText("");
+@@ -2314,6 +2438,7 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+         Laborat.setText("");
+         Diagnosis.setText("");
+         Tatalaksana.setText("");
++        setPerencanaan("");
+         TglAsuhan.setDate(new Date());
+         TabRawat.setSelectedIndex(0);
+         Anamnesis.requestFocus();
+@@ -2358,7 +2483,8 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+             Radiologi.setText(tbObat.getValueAt(tbObat.getSelectedRow(),37).toString());
+             Laborat.setText(tbObat.getValueAt(tbObat.getSelectedRow(),38).toString());
+             Diagnosis.setText(tbObat.getValueAt(tbObat.getSelectedRow(),39).toString());
+-            Tatalaksana.setText(tbObat.getValueAt(tbObat.getSelectedRow(),40).toString());
++            setPerencanaan(tbObat.getValueAt(tbObat.getSelectedRow(),40).toString());
++            Tatalaksana.setText(tbObat.getValueAt(tbObat.getSelectedRow(),41).toString());
+             Valid.SetTgl2(TglAsuhan,tbObat.getValueAt(tbObat.getSelectedRow(),7).toString());
+         }
+     }
+@@ -2443,12 +2569,12 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+     }
+ 
+     private void ganti() {
+-        if(Sequel.mengedittf("penilaian_medis_igd","no_rawat=?","no_rawat=?,tanggal=?,kd_dokter=?,anamnesis=?,hubungan=?,keluhan_utama=?,rps=?,rpd=?,rpk=?,rpo=?,alergi=?,keadaan=?,gcs=?,kesadaran=?,td=?,nadi=?,rr=?,suhu=?,spo=?,bb=?,tb=?,kepala=?,mata=?,gigi=?,leher=?,thoraks=?,abdomen=?,genital=?,ekstremitas=?,ket_fisik=?,ket_lokalis=?,ekg=?,rad=?,lab=?,diagnosis=?,tata=?",37,new String[]{
++        if(Sequel.mengedittf("penilaian_medis_igd","no_rawat=?","no_rawat=?,tanggal=?,kd_dokter=?,anamnesis=?,hubungan=?,keluhan_utama=?,rps=?,rpd=?,rpk=?,rpo=?,alergi=?,keadaan=?,gcs=?,kesadaran=?,td=?,nadi=?,rr=?,suhu=?,spo=?,bb=?,tb=?,kepala=?,mata=?,gigi=?,leher=?,thoraks=?,abdomen=?,genital=?,ekstremitas=?,ket_fisik=?,ket_lokalis=?,ekg=?,rad=?,lab=?,diagnosis=?,perencanaan=?,tata=?",38,new String[]{
+                 TNoRw.getText(),Valid.SetTgl(TglAsuhan.getSelectedItem()+"")+" "+TglAsuhan.getSelectedItem().toString().substring(11,19),KdDokter.getText(),Anamnesis.getSelectedItem().toString(),Hubungan.getText(),
+                     KeluhanUtama.getText(),RPS.getText(),RPD.getText(),RPK.getText(),RPO.getText(),Alergi.getText(),Keadaan.getSelectedItem().toString(),GCS.getText(),Kesadaran.getSelectedItem().toString(),TD.getText(),
+                     Nadi.getText(),RR.getText(),Suhu.getText(),SPO.getText(),BB.getText(),TB.getText(),Kepala.getSelectedItem().toString(),Mata.getSelectedItem().toString(),Gigi.getSelectedItem().toString(),Leher.getSelectedItem().toString(),
+                     Thoraks.getSelectedItem().toString(),Abdomen.getSelectedItem().toString(),Genital.getSelectedItem().toString(),Ekstremitas.getSelectedItem().toString(),KetFisik.getText(),KetLokalis.getText(),EKG.getText(),
+-                    Radiologi.getText(),Laborat.getText(),Diagnosis.getText(),Tatalaksana.getText(),tbObat.getValueAt(tbObat.getSelectedRow(),0).toString()
++                    Radiologi.getText(),Laborat.getText(),Diagnosis.getText(),getPerencanaan(),Tatalaksana.getText(),tbObat.getValueAt(tbObat.getSelectedRow(),0).toString()
+             })==true){
+                tbObat.setValueAt(TNoRw.getText(),tbObat.getSelectedRow(),0);
+                tbObat.setValueAt(TNoRM.getText(),tbObat.getSelectedRow(),1);
+@@ -2490,26 +2616,27 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+                tbObat.setValueAt(Radiologi.getText(),tbObat.getSelectedRow(),37);
+                tbObat.setValueAt(Laborat.getText(),tbObat.getSelectedRow(),38);
+                tbObat.setValueAt(Diagnosis.getText(),tbObat.getSelectedRow(),39);
+-               tbObat.setValueAt(Tatalaksana.getText(),tbObat.getSelectedRow(),40);
++               tbObat.setValueAt(getPerencanaan(),tbObat.getSelectedRow(),40);
++               tbObat.setValueAt(Tatalaksana.getText(),tbObat.getSelectedRow(),41);
+                emptTeks();
+                TabRawat.setSelectedIndex(1);
+         }
+     }
+ 
+     private void simpan() {
+-        if(Sequel.menyimpantf("penilaian_medis_igd","?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?","No.Rawat",36,new String[]{
++        if(Sequel.menyimpantf("penilaian_medis_igd","?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?","No.Rawat",37,new String[]{
+                 TNoRw.getText(),Valid.SetTgl(TglAsuhan.getSelectedItem()+"")+" "+TglAsuhan.getSelectedItem().toString().substring(11,19),KdDokter.getText(),Anamnesis.getSelectedItem().toString(),Hubungan.getText(),
+                 KeluhanUtama.getText(),RPS.getText(),RPD.getText(),RPK.getText(),RPO.getText(),Alergi.getText(),Keadaan.getSelectedItem().toString(),GCS.getText(),Kesadaran.getSelectedItem().toString(),TD.getText(),
+                 Nadi.getText(),RR.getText(),Suhu.getText(),SPO.getText(),BB.getText(),TB.getText(),Kepala.getSelectedItem().toString(),Mata.getSelectedItem().toString(),Gigi.getSelectedItem().toString(),Leher.getSelectedItem().toString(),
+                 Thoraks.getSelectedItem().toString(),Abdomen.getSelectedItem().toString(),Genital.getSelectedItem().toString(),Ekstremitas.getSelectedItem().toString(),KetFisik.getText(),KetLokalis.getText(),EKG.getText(),
+-                Radiologi.getText(),Laborat.getText(),Diagnosis.getText(),Tatalaksana.getText()
++                Radiologi.getText(),Laborat.getText(),Diagnosis.getText(),Tatalaksana.getText(),getPerencanaan()
+             })==true){
+                 tabMode.addRow(new Object[]{
+                     TNoRw.getText(),TNoRM.getText(),TPasien.getText(),TglLahir.getText(),Jk.getText(),KdDokter.getText(),NmDokter.getText(),Valid.SetTgl(TglAsuhan.getSelectedItem()+"")+" "+TglAsuhan.getSelectedItem().toString().substring(11,19),
+                     Anamnesis.getSelectedItem().toString(),Hubungan.getText(),KeluhanUtama.getText(),RPS.getText(),RPD.getText(),RPK.getText(),RPO.getText(),Alergi.getText(),Keadaan.getSelectedItem().toString(),GCS.getText(),Kesadaran.getSelectedItem().toString(),
+                     TD.getText(),Nadi.getText(),RR.getText(),Suhu.getText(),SPO.getText(),BB.getText(),TB.getText(),Kepala.getSelectedItem().toString(),Mata.getSelectedItem().toString(),Gigi.getSelectedItem().toString(),Leher.getSelectedItem().toString(),
+                     Thoraks.getSelectedItem().toString(),Abdomen.getSelectedItem().toString(),Genital.getSelectedItem().toString(),Ekstremitas.getSelectedItem().toString(),KetFisik.getText(),KetLokalis.getText(),EKG.getText(),Radiologi.getText(),Laborat.getText(),
+-                    Diagnosis.getText(),Tatalaksana.getText()
++                    Diagnosis.getText(),getPerencanaan(),Tatalaksana.getText()
+                 });
+                 LCount.setText(""+tabMode.getRowCount());
+                 emptTeks();
+diff --git a/src/rekammedis/RMRiwayatPerawatan.java b/src/rekammedis/RMRiwayatPerawatan.java
+index 5bbc83e..999610d 100644
+--- a/src/rekammedis/RMRiwayatPerawatan.java
++++ b/src/rekammedis/RMRiwayatPerawatan.java
+@@ -10461,7 +10461,7 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
+                             "penilaian_medis_igd.rpk,penilaian_medis_igd.rpd,penilaian_medis_igd.rpo,penilaian_medis_igd.alergi,penilaian_medis_igd.keadaan,penilaian_medis_igd.gcs,penilaian_medis_igd.kesadaran,"+
+                             "penilaian_medis_igd.td,penilaian_medis_igd.nadi,penilaian_medis_igd.rr,penilaian_medis_igd.suhu,penilaian_medis_igd.spo,penilaian_medis_igd.bb,penilaian_medis_igd.tb,penilaian_medis_igd.kepala,"+
+                             "penilaian_medis_igd.mata,penilaian_medis_igd.gigi,penilaian_medis_igd.leher,penilaian_medis_igd.thoraks,penilaian_medis_igd.abdomen,penilaian_medis_igd.ekstremitas,penilaian_medis_igd.genital,"+
+-                            "penilaian_medis_igd.ket_fisik,penilaian_medis_igd.ket_lokalis,penilaian_medis_igd.ekg,penilaian_medis_igd.rad,penilaian_medis_igd.lab,penilaian_medis_igd.diagnosis,penilaian_medis_igd.tata,dokter.nm_dokter "+
++                            "penilaian_medis_igd.ket_fisik,penilaian_medis_igd.ket_lokalis,penilaian_medis_igd.ekg,penilaian_medis_igd.rad,penilaian_medis_igd.lab,penilaian_medis_igd.diagnosis,penilaian_medis_igd.perencanaan,penilaian_medis_igd.tata,dokter.nm_dokter "+
+                             "from penilaian_medis_igd inner join dokter on penilaian_medis_igd.kd_dokter=dokter.kd_dokter "+
+                             "where penilaian_medis_igd.no_rawat='"+norawat+"'").executeQuery();
+                     if(rs2.next()){
+@@ -10581,7 +10581,22 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
+                                  "</tr>").append(
+                                  "<tr>").append(
+                                     "<td valign='top'>").append(
+-                                       "VI. TATALAKSANA").append(  
++                                       "VI. KEBUTUHAN PELAYANAN").append(
++                                          "<table width='100%' border='0' align='center' cellpadding='3px' cellspacing='0px' class='tbl_form'>").append(
++                                          "<tr>").append(
++                                          "<td width='16%' border='0'>Preventif : ").append(rs2.getString("perencanaan").contains("Preventif")?"&#10003;":"-").append("</td>").append(
++                                          "<td width='16%' border='0'>Promotif : ").append(rs2.getString("perencanaan").contains("Promotif")?"&#10003;":"-").append("</td>").append(
++                                          "<td width='16%' border='0'>Kuratif : ").append(rs2.getString("perencanaan").contains("Kuratif")?"&#10003;":"-").append("</td>").append(
++                                          "<td width='18%' border='0'>Rehabilitatif : ").append(rs2.getString("perencanaan").contains("Rehabilitatif")?"&#10003;":"-").append("</td>").append(
++                                          "<td width='16%' border='0'>Intensif : ").append(rs2.getString("perencanaan").contains("Intensif")?"&#10003;":"-").append("</td>").append(
++                                          "<td width='16%' border='0'>Paliatif : ").append(rs2.getString("perencanaan").contains("Paliatif")?"&#10003;":"-").append("</td>").append(
++                                          "</tr>").append(
++                                          "</table>").append(
++                                       "</td>").append(
++                                    "</tr>").append(
++                                    "<tr>").append(
++                                       "<td valign='top'>").append(
++                                       "VII. TATALAKSANA").append(  
+                                        "<table width='100%' border='0' align='center' cellpadding='3px' cellspacing='0px' class='tbl_form'>").append(
+                                           "<tr>").append(
+                                                "<td width='100%' border='0'>").append(rs2.getString("tata").replaceAll("(\r\n|\r|\n|\n\r)","<br>")).append("</td>").append(
+diff --git a/upgrade_perencanaan_penilaian_medis_igd.sql b/upgrade_perencanaan_penilaian_medis_igd.sql
+new file mode 100644
+index 0000000..e920a08
+--- /dev/null
++++ b/upgrade_perencanaan_penilaian_medis_igd.sql
+@@ -0,0 +1,30 @@
++-- ============================================================================
++-- Bagian VI. PERENCANAAN pada form Pengkajian Awal Medis IGD
++-- (RMPenilaianAwalMedisIGD)
++--
++-- Jalankan sekali pada database `sik` SEBELUM memakai form versi baru.
++-- Aman dijalankan berulang: kolom hanya ditambahkan bila belum ada.
++--
++-- Isi kolom `perencanaan` adalah daftar ceklis yang dipilih, dipisah koma,
++-- contoh: 'Preventif,Kuratif,Rehabilitatif'
++-- Pilihan yang tersedia: Preventif, Promotif, Kuratif, Rehabilitatif
++--
++-- PENTING: kolom sengaja diletakkan PALING AKHIR (AFTER `tata`) karena
++-- INSERT pada form memakai `insert into ... values(...)` tanpa daftar kolom,
++-- sehingga urutan kolom tabel harus sama dengan urutan nilai yang dikirim.
++-- ============================================================================
++
++SET @ada := (
++    SELECT COUNT(*) FROM information_schema.COLUMNS
++    WHERE TABLE_SCHEMA = DATABASE()
++      AND TABLE_NAME   = 'penilaian_medis_igd'
++      AND COLUMN_NAME  = 'perencanaan'
++);
++
++SET @sql := IF(@ada = 0,
++    'ALTER TABLE `penilaian_medis_igd` ADD COLUMN `perencanaan` varchar(100) NOT NULL DEFAULT '''' AFTER `tata`',
++    'SELECT ''kolom perencanaan sudah ada'' AS info');
++
++PREPARE stmt FROM @sql;
++EXECUTE stmt;
++DEALLOCATE PREPARE stmt;
+-- 
+2.43.0
+
