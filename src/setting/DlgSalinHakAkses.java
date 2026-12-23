@@ -357,6 +357,9 @@ public class DlgSalinHakAkses extends JDialog {
         "pcra_icra_pengingat_monitoring_konstruksi,pcra_icra_pengingat_monitoring_infeksi,pcra_icra_analisis_temuan_konstruksi,pcra_icra_analisis_temuan_infeksi,"+
         "pcra_icra_rekap_kinerja_kontraktor,pcra_icra_rekap_kepatuhan_konstruksi,pcra_icra_rekap_kepatuhan_infeksi,rekap_kepatuhan_kebersihan_tangan,"+
         "skp_rekap_kepatuhan_petugas,rekap_kepatuhan_bundle_hais,"+
+        "rekap_kepatuhan_audit_ppi,rekap_pasien_isolasi,penilaian_awal_keperawatan_invasif_non_bedah,"+
+        "satu_sehat_kirim_nutritionorder,satu_sehat_mapping_diet,penilaian_awal_fungsi_kognitif_moca_ina,"+
+        "satu_sehat_kirim_account,satu_sehat_mapping_penjab,"+
         "set_batas_resep"
         ).split(",");
 
