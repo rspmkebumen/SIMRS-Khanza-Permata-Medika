@@ -9039,6 +9039,7 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
                     if(akses.getform().equals("DlgRawatJalan")){
                         if(pasien.getTable().getSelectedRow()!= -1){
                             TCariPasien.setText(pasien.getTable().getValueAt(pasien.getTable().getSelectedRow(),0).toString());
+                            TampilkanData();
                         }
                         TCariPasien.requestFocus();
                     }
@@ -14249,7 +14250,7 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
         try {
             ps=koneksi.prepareStatement(
                 "select reg_periksa.no_rkm_medis,concat(pasien.nm_pasien,' (',reg_periksa.umurdaftar,' ',reg_periksa.sttsumur,')') as pasien,reg_periksa.kd_dokter,reg_periksa.tgl_registrasi,"+
-                "reg_periksa.jam_reg,alergi_pasien.alergi from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis left join alergi_pasien on alergi_pasien.no_rkm_medis=pasien.no_rkm_medis "+
+                "reg_periksa.jam_reg from reg_periksa inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis "+
                 "where reg_periksa.no_rawat=?"
             );
             try {
@@ -14262,7 +14263,7 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
                     KdDok.setText(rs.getString("kd_dokter"));
                     TDokter.setText(Sequel.CariDokter(KdDok.getText()));
                     TanggalRegistrasi.setText(rs.getString("tgl_registrasi")+" "+rs.getString("jam_reg"));
-                    TAlergi.setText(rs.getString("alergi"));
+                    TAlergi.setText(ambilAlergiPasien(TNoRM.getText()));
                 }
             } catch (Exception e) {
                 System.out.println("Notif : "+e);
@@ -14279,6 +14280,34 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
         }
     }
     
+    /**
+     * Membaca alergi pasien secara opsional. Tabel alergi_pasien belum ada di
+     * database lama, jadi kegagalan query tidak boleh membatalkan pengisian
+     * data pasien dan filter No.RM pada form Rawat Jalan.
+     */
+    private String ambilAlergiPasien(String norm) {
+        try {
+            PreparedStatement psAlergi=koneksi.prepareStatement("select alergi from alergi_pasien where no_rkm_medis=?");
+            try {
+                psAlergi.setString(1,norm);
+                ResultSet rsAlergi=psAlergi.executeQuery();
+                try {
+                    if(rsAlergi.next()){
+                        String alergi=rsAlergi.getString("alergi");
+                        return alergi==null?"":alergi;
+                    }
+                } finally {
+                    rsAlergi.close();
+                }
+            } finally {
+                psAlergi.close();
+            }
+        } catch (Exception e) {
+            // Lewati saja bila tabel alergi_pasien belum dibuat.
+        }
+        return "";
+    }
+
     public void setNoRm(String norwt,Date tgl1,Date tgl2) {
         TNoRw.setText(norwt);
         TCari.setText("");
